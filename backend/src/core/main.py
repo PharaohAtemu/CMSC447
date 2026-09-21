@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, EmailStr, Field
-from pypdf import PdfReader, PdfWriter
+from fillpdf import fillpdfs
 
 from boxsdk import Client, OAuth2
 from boxsdk.exception import BoxAPIException
@@ -22,12 +22,13 @@ from boxsdk.exception import BoxAPIException
 
 load_dotenv()
 
+PDF_TEMPLATE = Path(__file__).resolve().parents[3] / "pdfs" / "vegetated_BMP.pdf"
+FILLED_PDF = PDF_TEMPLATE.with_name("filled.pdf")
 ARCGIS_LAYER_URL = os.getenv("ARCGIS_LAYER_URL", "")
 
 app = FastAPI(title="ArcGIS PDF Form API")
 
 origins = [
-    "http://localhost:3000",
     "http://localhost:5173",
 ]
 
@@ -42,7 +43,7 @@ app.add_middleware(
 
 #This will need to be updated to match the fields in the pdf
 class FormData(BaseModel):
-    full_name: str = Field(..., min_length=1, max_length=200)
+    dateOfInspection: str = Field(..., min_length=1, max_length=200)
     email: EmailStr
     department: str = Field(..., max_length=100)
     request_type: str = Field(..., max_length=100)
@@ -119,6 +120,35 @@ async def get_authoritative_arcgis_feature(
         )
 
     return features[0]
+
+def fill_pdf(data: FormData) -> bytes:
+    if not PDF_TEMPLATE.exists():
+        raise FileNotFoundError(f"PDF template not found at {PDF_TEMPLATE}")
+
+    fillpdfs.place_text(
+        f"{data.dateOfInspection}",
+        135,
+        100,
+        str(PDF_TEMPLATE),
+        str(FILLED_PDF),
+        1,
+        font_size=12,
+    )
+    return FILLED_PDF.read_bytes()
+
+
+@app.post("/fill-pdf", response_class=Response)
+async def generate_filled_pdf(data: FormData) -> Response:
+    try:
+        pdf_bytes = fill_pdf(data)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "inline; filename=filled.pdf"},
+    )
 
 if __name__ == "__main__":
     import uvicorn
