@@ -1,7 +1,7 @@
 [project]
 name = "backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "Backend dependencies"
 readme = "README.md"
 authors = [
     { name = "Tepoys", email = "137014852+Tepoys@users.noreply.github.com" }
