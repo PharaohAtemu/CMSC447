@@ -109,10 +109,7 @@ export default function ArcgisMapPicker({
   return (
     <div
       ref={mapElement}
-      style={{
-        width: "100%",
-        height: "500px",
-      }}
+      className="arcgis-map"
     />
   );
 }

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import ArcgisMapPicker from "./components/ArcGISMapPicker.jsx";
+import "./App.css";
 
-const API_URL = "http://localhost:5173/api";
+const API_URL = "http://localhost:8000";
 
 //This is a stand in
 //will need to be changed to fit the 
 //pdf once it is live
-const initialForm = {
-  full_name: "",
+const vegetatedBMPForm = {
+  dateOfInspection: "",
   email: "",
   department: "Sales",
   request_type: "New Request",
@@ -24,7 +25,7 @@ const initialForm = {
 };
 
 export default function App() {
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(vegetatedBMPForm);
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -60,74 +61,89 @@ export default function App() {
     }));
   }, []);
 
+  async function getPDFPreview(event) {
+    event.preventDefault();
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/fill-pdf`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(form),
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || "Unable to generate the PDF.");
+      }
+
+      const pdfBlob = await response.blob();
+      setPreviewUrl((currentUrl) => {
+        if (currentUrl) {
+          URL.revokeObjectURL(currentUrl);
+        }
+
+        return URL.createObjectURL(pdfBlob);
+      });
+      setMessage("filled.pdf is ready for preview.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <main
-      style={{
-        maxWidth: "1100px",
-        margin: "0 auto",
-        padding: "2rem",
-        fontFamily: "Arial, sans-serif",
-      }}
-    >
-      <h1>Map-Based PDF Request</h1>
+    <main className="app-shell">
+      <header className="page-header">
+        <p className="eyebrow">Stormwater site inspection</p>
+        <h1>Map-Based PDF Request</h1>
 
-      <p>Select a feature on the map to populate the form.</p>
+        <p className="page-intro">Select a feature on the map to populate the form.</p>
+      </header>
 
-      <ArcgisMapPicker onLocationSelected={handleLocationSelected} />
+      <section className="map-panel" aria-label="Site map">
+        <ArcgisMapPicker onLocationSelected={handleLocationSelected} />
+      </section>
 
-      <section
-        style={{
-          marginTop: "9rem",
-          padding: "1rem",
-          background: "#f3f3f3",
-          borderRadius: "6px",
-        }}
-      >
+      <section className="selection-panel">
         <h2>Selected ArcGIS information</h2>
 
-        <p>
+        <p className="selection-item">
           <strong>Site:</strong> {form.site_name || "None selected"}
         </p>
 
-        <p>
+        <p className="selection-item">
           <strong>Parcel ID:</strong> {form.parcel_id || "None selected"}
         </p>
 
-        <p>
+        <p className="selection-item">
           <strong>Zoning:</strong> {form.zoning || "None selected"}
         </p>
 
-        <p>
+        <p className="selection-item">
           <strong>Coordinates:</strong>{" "}
           {form.latitude !== null && form.longitude !== null
             ? `${form.latitude}, ${form.longitude}`
             : "None selected"}
         </p>
 
-        <p>
+        <p className="selection-item">
           <strong>Object ID:</strong> {form.object_id || "None selected"}
         </p>
       </section>
 
-      <form
-        style={{
-          display: "grid",
-          gap: "1rem",
-          marginTop: "2rem",
-        }}
-      >
+      <form className="inspection-form" onSubmit={getPDFPreview}>
         <label>
-          Full name
+          Date of Inspection
           <input
-            name="full_name"
-            value={form.full_name}
+            name="dateOfInspection"
+            value={form.dateOfInspection}
             onChange={updateField}
             required
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "0.5rem",
-            }}
           />
         </label>
 
@@ -139,11 +155,6 @@ export default function App() {
             value={form.email}
             onChange={updateField}
             required
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "0.5rem",
-            }}
           />
         </label>
 
@@ -153,11 +164,6 @@ export default function App() {
             name="department"
             value={form.department}
             onChange={updateField}
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "0.5rem",
-            }}
           >
             <option value="Sales">Sales</option>
             <option value="Operations">Operations</option>
@@ -172,11 +178,6 @@ export default function App() {
             name="request_type"
             value={form.request_type}
             onChange={updateField}
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "0.5rem",
-            }}
           >
             <option value="New Request">New Request</option>
             <option value="Change Request">Change Request</option>
@@ -184,7 +185,7 @@ export default function App() {
           </select>
         </label>
 
-        <label>
+        <label className="checkbox-label">
           <input type="checkbox" name="urgent" checked={form.urgent} onChange={updateField} /> Urgent request
         </label>
 
@@ -195,11 +196,6 @@ export default function App() {
             value={form.site_address}
             onChange={updateField}
             placeholder="Filled by reverse geocoding if configured"
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "0.5rem",
-            }}
           />
         </label>
 
@@ -210,60 +206,34 @@ export default function App() {
             value={form.comments}
             onChange={updateField}
             rows={5}
-            style={{
-              display: "block",
-              width: "100%",
-              padding: "0.5rem",
-            }}
           />
         </label>
 
-        <div>
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              padding: "0.7rem 1rem",
-              marginRight: "0.5rem",
-            }}
-          >
+        <div className="form-actions">
+          <button type="submit" disabled={loading}>
             {loading ? "Generating..." : "Generate PDF Preview"}
           </button>
 
-          <button
-            type="button"
-            disabled={loading || !previewUrl}
-            style={{
-              padding: "0.7rem 1rem",
-            }}
-          >
+          <button type="button" disabled={loading || !previewUrl}>
             Submit to Box
           </button>
         </div>
       </form>
 
       {message && (
-        <p
-          style={{
-            marginTop: "1rem",
-            padding: "0.75rem",
-            background: "#eef6ff",
-          }}
-        >
+        <p className="status-message">
           {message}
         </p>
       )}
 
       {previewUrl && (
-        <section style={{ marginTop: "2rem" }}>
+        <section className="preview-panel">
           <h2>PDF Preview</h2>
 
           <iframe
             title="Filled PDF preview"
             src={previewUrl}
-            width="100%"
-            height="800"
-            style={{ border: "1px solid #ccc" }}
+            className="pdf-frame"
           />
         </section>
       )}
