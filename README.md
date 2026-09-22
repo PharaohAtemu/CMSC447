@@ -5,10 +5,11 @@ The project we are working on is the ArcGIS project that integrates quick access
 *Proposed techstack - subject to change
 
 Frontend:
-React
+React + vite
 
 Backend:
 FastAPI
 ArcPy
 SQLAlchemy
 MySQL
+uvicorn
