@@ -185,6 +185,47 @@
   resize: vertical;
 }
 
+.inspection-form input[aria-invalid="true"] {
+  border-color: #b42318;
+  outline: 2px solid rgb(180 35 24 / 15%);
+}
+
+.field-error {
+  color: #b42318;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.validation-errors {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-left: 4px solid #b42318;
+  background: #fff1f0;
+}
+
+.validation-errors h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.validation-errors ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.validation-errors button {
+  border: 0;
+  padding: 0;
+  color: #8f1d14;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .checkbox-label {
   display: flex !important;
   align-items: center;

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ArcgisMapPicker from "./components/ArcGISMapPicker.jsx";
 import "./App.css";
 
@@ -77,7 +77,58 @@ export default function App() {
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
+  const pendingFocusField = useRef("");
   const stepCount = 10;
+
+  useEffect(() => {
+    const fieldName = pendingFocusField.current;
+    if (!fieldName || !formRef.current) {
+      return;
+    }
+
+    const field = Array.from(formRef.current.elements).find(
+      (element) => element.name === fieldName
+    );
+    if (!field) {
+      pendingFocusField.current = "";
+      return;
+    }
+
+    const steps = Array.from(formRef.current.querySelectorAll(".step"));
+    const stepIndex = steps.indexOf(field.closest(".step"));
+    if (stepIndex !== -1 && stepIndex !== activeStep) {
+      setActiveStep(stepIndex);
+      return;
+    }
+
+    pendingFocusField.current = "";
+    field.focus();
+    field.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [activeStep]);
+
+  function focusField(fieldName) {
+    pendingFocusField.current = fieldName;
+    const field = Array.from(formRef.current?.elements ?? []).find(
+      (element) => element.name === fieldName
+    );
+    if (!field) {
+      pendingFocusField.current = "";
+      return;
+    }
+
+    const steps = Array.from(formRef.current.querySelectorAll(".step"));
+    const stepIndex = steps.indexOf(field.closest(".step"));
+    if (stepIndex !== -1 && stepIndex !== activeStep) {
+      setActiveStep(stepIndex);
+      return;
+    }
+
+    pendingFocusField.current = "";
+    field.focus();
+    field.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   function updateField(event) {
     const { name, value, type, checked } = event.target;
@@ -86,6 +137,16 @@ export default function App() {
       ...current,
       [name]: type === "checkbox" ? checked : value,
     }));
+
+    setFieldErrors((current) => {
+      if (!current[name]) {
+        return current;
+      }
+
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
   }
 
   const handleLocationSelected = useCallback((location) => {
@@ -114,6 +175,7 @@ export default function App() {
     event.preventDefault();
     setLoading(true);
     setMessage("");
+    setFieldErrors({});
 
     try {
       const response = await fetch(`${API_URL}/fill-pdf`, {
@@ -126,12 +188,31 @@ export default function App() {
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        const details = Array.isArray(error.detail)
-          ? error.detail
-              .map((item) => item.msg || item.message || JSON.stringify(item))
-              .join("; ")
-          : error.detail;
-        throw new Error(details || "Unable to generate the PDF.");
+        if (Array.isArray(error.detail)) {
+          const validationErrors = error.detail
+            .map((item) => ({
+              field: Array.isArray(item.loc)
+                ? item.loc[item.loc.length - 1]
+                : "",
+              message: item.msg || item.message || "Invalid value.",
+            }))
+            .filter((item) => item.field);
+
+          if (validationErrors.length > 0) {
+            const errorsByField = validationErrors.reduce((errors, item) => {
+              errors[item.field] = errors[item.field]
+                ? `${errors[item.field]} ${item.message}`
+                : item.message;
+              return errors;
+            }, {});
+
+            setFieldErrors(errorsByField);
+            focusField(validationErrors[0].field);
+            return;
+          }
+        }
+
+        throw new Error(error.detail || "Unable to generate the PDF.");
       }
 
       const pdfBlob = await response.blob();
@@ -192,7 +273,7 @@ export default function App() {
 
 
             {/* Form begins here*/}
-      <form className="inspection-form" onSubmit={getPDFPreview}>
+      <form ref={formRef} className="inspection-form" onSubmit={getPDFPreview}>
         <div className={`step ${activeStep === 0 ? "active" : ""}`}>
           <label>
           Date of Inspection
@@ -213,6 +294,23 @@ export default function App() {
             onChange={updateField}
             required
           />
+        </label>
+
+        <label>
+          BMP Number
+          <input
+            type="number"
+            name="BMPNumber"
+            value={form.BMPNumber}
+            onChange={updateField}
+            aria-invalid={Boolean(fieldErrors.BMPNumber)}
+            aria-describedby={fieldErrors.BMPNumber ? "BMPNumber-error" : undefined}
+          />
+          {fieldErrors.BMPNumber && (
+            <span id="BMPNumber-error" className="field-error">
+              {fieldErrors.BMPNumber}
+            </span>
+          )}
         </label>
 
         <label>
@@ -283,10 +381,18 @@ export default function App() {
         <label>
           Photo Number
           <input
+            type="number"
             name="PhotoNum"
             value={form.PhotoNum}
             onChange={updateField}
+            aria-invalid={Boolean(fieldErrors.PhotoNum)}
+            aria-describedby={fieldErrors.PhotoNum ? "PhotoNum-error" : undefined}
           />
+          {fieldErrors.PhotoNum && (
+            <span id="PhotoNum-error" className="field-error">
+              {fieldErrors.PhotoNum}
+            </span>
+          )}
         </label>
 
         <label>
@@ -956,6 +1062,21 @@ export default function App() {
           </button>
         </div>
       </form>
+
+      {Object.keys(fieldErrors).length > 0 && (
+        <section className="validation-errors" role="alert" aria-live="assertive">
+          <h2>Check these fields</h2>
+          <ul>
+            {Object.entries(fieldErrors).map(([fieldName, errorText]) => (
+              <li key={fieldName}>
+                <button type="button" onClick={() => focusField(fieldName)}>
+                  {fieldName}: {errorText}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {message && (
         <p className="status-message">
