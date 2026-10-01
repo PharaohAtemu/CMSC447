@@ -44,16 +44,14 @@ app.add_middleware(
 class FormData(BaseModel):
     dateOfInspection: str = ""
     BMPName: str = ""
-    # TODO: Confirm whether BMP numbers should be stored as text or numeric values.
-    BMPNumber: Any = None
+    BMPNumber: int = 0
     InspectionType: str = ""
     BMPType: str = ""
     ServiceDate: str = ""
     siteAddress: str = ""
     InspectorVerification: str = ""
     InspectorCreds: str = ""
-    # TODO: Confirm whether photo numbers are numeric or text values.
-    PhotoNum: Any = None
+    PhotoNum: int = 0
     present: bool = False
 
     # TODO: Confirm the representation for checkbox selections and verification.
