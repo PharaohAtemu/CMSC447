@@ -5,7 +5,7 @@ import uuid
 import uvicorn
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 
 import httpx
@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, EmailStr, Field
-from fillpdf import fillpdfs
+import pymupdf
 
 from boxsdk import Client, OAuth2
 from boxsdk.exception import BoxAPIException
@@ -41,18 +41,68 @@ app.add_middleware(
 )
 
 
-#This will need to be updated to match the fields in the pdf
 class FormData(BaseModel):
-    dateOfInspection: str = Field(..., min_length=1, max_length=200)
-    email: EmailStr
-    department: str = Field(..., max_length=100)
-    request_type: str = Field(..., max_length=100)
-    urgent: bool = False
-    comments: str = Field(default="", max_length=5000)
+    dateOfInspection: str = ""
+    BMPName: str = ""
+    # TODO: Confirm whether BMP numbers should be stored as text or numeric values.
+    BMPNumber: Any = None
+    InspectionType: str = ""
+    BMPType: str = ""
+    ServiceDate: str = ""
+    siteAddress: str = ""
+    InspectorVerification: str = ""
+    InspectorCreds: str = ""
+    # TODO: Confirm whether photo numbers are numeric or text values.
+    PhotoNum: Any = None
+    present: bool = False
 
-    # Values selected or derived from ArcGIS.
-    BMP_num: int = Field(default=0)
-    site_address: str = Field(default="", max_length=300)
+    # TODO: Confirm the representation for checkbox selections and verification.
+    drainageCheck: Any = None
+    drainageComments: str = ""
+    drainageVerification: Any = None
+
+    inletsPractices: Any = None
+    inletsCheck: Any = None
+    inletsComments: str = ""
+    inletsVerification: str = ""
+
+    preTreatment: Any = None
+    preTreatmentCheck: Any = None
+    preTreatmentComments: str = ""
+    preTreatmentVerification: str = ""
+
+    surfaceArea: Any = None
+    surfaceAreaCheck: Any = None
+    surfaceAreaComments: str = ""
+    surfaceAreaVerification: Any = None
+
+    soilMedia: Any = None
+    soilMediaCheck: Any = None
+    soilMediaComments: str = ""
+    soilMediaVerification: Any = None
+
+    sideSlopesCheck: Any = None
+    sideSlopesComments: str = ""
+    sideSlopesVerification: str = ""
+
+    vegetation: Any = None
+    vegetationCheck: Any = None
+    vegetationComments: str = ""
+    vegetationVerification: str = ""
+
+    outlets: Any = None
+    outletsCheck: Any = None
+    outletsComments: str = ""
+    outletsVerification: str = ""
+
+    other: str = ""
+    issues: str = ""
+    verification: str = ""
+
+    site_name: str = ""
+    parcel_id: str = ""
+    zoning: str = ""
+    site_address: str = ""
 
     latitude: Optional[float] = Field(
         default=None,
@@ -121,20 +171,41 @@ async def get_authoritative_arcgis_feature(
 
     return features[0]
 
+def draw_checkbox(page: pymupdf.Page, x: float, y: float) -> None:
+    """Draw a check mark whose upper-left position is x, y."""
+    page.draw_line(
+        pymupdf.Point(x, y + 6),
+        pymupdf.Point(x + 4, y + 10),
+        color=(0, 0, 0),
+        width=1.5,
+    )
+    page.draw_line(
+        pymupdf.Point(x + 4, y + 10),
+        pymupdf.Point(x + 11, y),
+        color=(0, 0, 0),
+        width=1.5,
+    )
+
+
 def fill_pdf(data: FormData) -> bytes:
     if not PDF_TEMPLATE.exists():
         raise FileNotFoundError(f"PDF template not found at {PDF_TEMPLATE}")
 
-    fillpdfs.place_text(
-        f"{data.dateOfInspection}",
-        135,
-        100,
-        str(PDF_TEMPLATE),
-        str(FILLED_PDF),
-        1,
-        font_size=12,
-    )
-    return FILLED_PDF.read_bytes()
+    with pymupdf.open(str(PDF_TEMPLATE)) as document:
+        page = document[0]
+        page.insert_text((135, 100), str(data.dateOfInspection), fontsize=12)
+        page.insert_text((360, 100), str(data.BMPName), fontsize=12)
+        page.insert_text((640, 100), str(data.BMPNumber or ""), fontsize=12)
+
+        if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
+            draw_checkbox(page, 152, 120)
+        elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
+            draw_checkbox(page, 400, 120)
+
+        pdf_bytes = document.tobytes(garbage=0, deflate=False)
+
+    FILLED_PDF.write_bytes(pdf_bytes)
+    return pdf_bytes
 
 
 @app.post("/fill-pdf", response_class=Response)

@@ -9,11 +9,58 @@ const API_URL = "http://localhost:8000";
 //pdf once it is live
 const vegetatedBMPForm = {
   dateOfInspection: "",
-  email: "",
-  department: "Sales",
-  request_type: "New Request",
-  urgent: false,
-  comments: "",
+  BMPName: "",
+  BMPNumber: "",
+  InspectionType: "Verification 1st Inspection for Permit Cycle",
+  BMPType: "Stormwater Retrofit",
+  ServiceDate: "",
+  siteAddress: "",
+  InspectorVerification: "",
+  InspectorCreds: "",
+  PhotoNum: "",
+  present: false,
+
+  drainageCheck: "",
+  drainageComments: "",
+  drainageVerification: "",
+  
+  inletsPractices: "",
+  inletsCheck: "",
+  inletsComments: "",
+  inletsVerification: "",
+
+  preTreatment: "",
+  preTreatmentCheck: "",
+  preTreatmentComments: "",
+  preTreatmentVerification: "",
+
+  surfaceArea:"",
+  surfaceAreaCheck: "",
+  surfaceAreaComments: "",
+  surfaceAreaVerification: "",
+
+  soilMedia: "",
+  soilMediaCheck: "",
+  soilMediaComments: "",
+  soilMediaVerification: "",
+
+  sideSlopesCheck: "",
+  sideSlopesComments: "",
+  sideSlopesVerification: "",
+
+  vegetation: "",
+  vegetationCheck: "",
+  vegetationComments: "",
+  vegetationVerification: "",
+
+  outlets: "",
+  outletsCheck: "",
+  outletsComments: "",
+  outletsVerification: "",
+
+  other: "",
+  issues: "",
+  verification: "",
 
   site_name: "",
   parcel_id: "",
@@ -26,9 +73,11 @@ const vegetatedBMPForm = {
 
 export default function App() {
   const [form, setForm] = useState(vegetatedBMPForm);
+  const [activeStep, setActiveStep] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const stepCount = 10;
 
   function updateField(event) {
     const { name, value, type, checked } = event.target;
@@ -77,7 +126,12 @@ export default function App() {
 
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.detail || "Unable to generate the PDF.");
+        const details = Array.isArray(error.detail)
+          ? error.detail
+              .map((item) => item.msg || item.message || JSON.stringify(item))
+              .join("; ")
+          : error.detail;
+        throw new Error(details || "Unable to generate the PDF.");
       }
 
       const pdfBlob = await response.blob();
@@ -136,8 +190,11 @@ export default function App() {
         </p>
       </section>
 
+
+            {/* Form begins here*/}
       <form className="inspection-form" onSubmit={getPDFPreview}>
-        <label>
+        <div className={`step ${activeStep === 0 ? "active" : ""}`}>
+          <label>
           Date of Inspection
           <input
             name="dateOfInspection"
@@ -148,46 +205,52 @@ export default function App() {
         </label>
 
         <label>
-          Email
+          Project/BMP Name
           <input
-            type="email"
-            name="email"
-            value={form.email}
+            type="text"
+            name="BMPName"
+            value={form.BMPName}
             onChange={updateField}
             required
           />
         </label>
 
         <label>
-          Department
+            Type of Inspection
+            <select
+              name="InspectionType"
+              value={form.InspectionType}
+              onChange={updateField}
+            >
+              <option value="Verification 1st Inspection for Permit Cycle">Verification 1st Inspection for Permit Cycle</option>
+              <option value = "Verification Re-Inspection To Confirm Corrective Actions">Verification Re-Inspection To Confirm Corrective Actions</option>
+           
+             </select> 
+        </label>
+
+        <label>
+          BMP Type:
           <select
-            name="department"
-            value={form.department}
+            name="BMPType"
+            value={form.BMPType}
             onChange={updateField}
           >
-            <option value="Sales">Sales</option>
-            <option value="Operations">Operations</option>
-            <option value="Finance">Finance</option>
-            <option value="Human Resources">Human Resources</option>
+            <option value="Stormwater Retrofit">Stormwater Retrofit</option>
+            <option value="New LID Practice">New LID Practice</option>
+            <option value="Old Stormwater Practice">Old Stormwater Practice</option>
+            <option value="Homeowner BMP">Homeowner BMP</option>
           </select>
         </label>
 
         <label>
-          Request type
-          <select
-            name="request_type"
-            value={form.request_type}
+          Date BMP Placed into Service
+          <input
+            name="ServiceDate"
+            value={form.ServiceDate}
             onChange={updateField}
-          >
-            <option value="New Request">New Request</option>
-            <option value="Change Request">Change Request</option>
-            <option value="Cancellation">Cancellation</option>
-          </select>
+          />
         </label>
-
-        <label className="checkbox-label">
-          <input type="checkbox" name="urgent" checked={form.urgent} onChange={updateField} /> Urgent request
-        </label>
+        
 
         <label>
           Site address
@@ -200,14 +263,688 @@ export default function App() {
         </label>
 
         <label>
-          Comments
-          <textarea
-            name="comments"
-            value={form.comments}
+          Inspector Verification
+          <input
+            name="InspectorVerification"
+            value={form.InspectorVerification}
             onChange={updateField}
-            rows={5}
           />
         </label>
+
+        <label>
+          Inspector Credentials
+          <input
+            name="InspectorCreds"
+            value={form.InspectorCreds}
+            onChange={updateField}
+          />
+        </label>
+
+        <label>
+          Photo Number
+          <input
+            name="PhotoNum"
+            value={form.PhotoNum}
+            onChange={updateField}
+          />
+        </label>
+
+        <label>
+          Is BMP Still Present?
+          <input
+            type="checkbox"
+            name="present"
+            checked={form.present}
+            onChange={updateField}
+          />
+        </label>
+
+        </div>
+        <div className={`step ${activeStep === 1 ? "active" : ""}`}>
+            <label>
+          Check for
+           <input type = "checkbox"
+            name="drainageCheck"
+            value={form.drainageCheck}
+            onChange={updateField} id = "erosion"/>
+            <label for = "erosion">Erosion</label>
+            <input type = "checkbox"
+            name="drainageCheck"
+            value={form.drainageCheck}
+            onChange={updateField}  id = "sediment"/>
+            <label for = "sediment">Sediment/Grit/Dirt</label>
+
+            <input type = "checkbox"
+            name="drainageCheck"
+            value={form.drainageCheck}
+            onChange={updateField} id = "bare-soil"/>
+            <label for = "bare-soil">Bare Soil</label>
+
+            <input type = "checkbox"
+            name="drainageCheck"
+            value={form.drainageCheck}
+            onChange={updateField} id = "chemicals"/>
+            <label for = "chemicals">Chemicals, oil, etc.</label>
+
+            <input type = "checkbox"
+            name="drainageCheck"
+            value={form.drainageCheck}
+            onChange={updateField} id = "other"/>
+            <label for = "other">Other</label>
+            </label>
+
+            <label>
+          Drainage Observations
+          <input
+            name="drainageComments"
+            value={form.drainageComments}
+            onChange={updateField}
+          />
+        </label>
+
+        <label>
+          Drainage Verification
+          <input type = "checkbox"
+            name="drainageVerification"
+            value={form.drainageVerification}
+            onChange={updateField} id = "verification"/>
+            <label for = "verification">Drainage area conforms to plan? 
+              If different from plan, not how it is different: <input name = "drainageVerification" value={form.drainageVerification} onChange={updateField} /></label>
+        </label>
+        </div>
+        <div className={`step ${activeStep === 2 ? "active" : ""}`}>
+           <label>
+            Inlets to Practices
+            <input type = "checkbox"
+            name="inletsPractices"
+            value={form.inletsPractices}
+            onChange={updateField} id = "pipes"/>
+            <label for = "pipes">Pipes</label>
+            
+            <input type = "checkbox"
+            name="inletsPractices"
+            value={form.inletsPractices}
+            onChange={updateField}  id = "curbcuts"/>
+            <label for = "curbcuts">Curb cuts</label>
+
+            <input type = "checkbox"
+            name="inletsPractices"
+            value={form.inletsPractices}
+            onChange={updateField} id = "sheetflow"/>
+            <label for = "sheetflow">Sheet Flow</label>
+
+            <input type = "checkbox"
+            name="inletsPractices"
+            value={form.inletsPractices}
+            onChange={updateField} id = "other"/>
+            <label for = "other">Other <input name = "inletsPractices" value={form.inletsPractices} onChange={updateField} /></label>
+            </label> 
+
+            <label>
+              Check for
+              <input type = "checkbox"
+              name="inletsCheck"
+              value={form.inletsCheck}
+              onChange={updateField} id = "obstruction"/>
+              <label for = "obstruction">Obstruction</label>
+
+              <input type = "checkbox"
+              name="inletsCheck"
+              value={form.inletsCheck}
+              onChange={updateField}  id = "erosion"/>
+              <label for = "erosion">Erosion</label>
+
+            <input type = "checkbox"
+            name="inletsCheck"
+            value={form.inletsCheck}
+            onChange={updateField} id = "safetyissues"/>
+            <label for = "safetyissues">Structura/Safety Issues</label>
+
+            <input type = "checkbox"
+            name="inletsCheck"
+            value={form.inletsCheck}
+            onChange={updateField} id = "other"/>
+            <label for = "other">Other</label>
+            </label>
+
+            <label>
+            Inlets Observations
+            <input
+            name="inletsComments"
+            value={form.inletsComments}
+            onChange={updateField}
+            />
+
+            <label>
+            Inlets Verification
+            <input
+            name="inletsVerification"
+            value={form.inletsVerification}
+            onChange={updateField}
+            />
+            </label>
+        </label>
+        </div>
+        <div className={`step ${activeStep === 3 ? "active" : ""}`}>
+            <label>
+              Pre-Treatment
+              <input type = "checkbox"
+              name="preTreatment"
+              value={form.preTreatment}
+              onChange={updateField} id = "Forebay"/>
+              <label for = "Forebay">Forebay</label>
+
+              <input type = "checkbox"
+              name="preTreatment"
+              value={form.preTreatment}
+              onChange={updateField} id = "GrassFilterStrip"/>
+              <label for = "GrassFilterStrip">Grass Filter Strip</label>
+
+              <input type = "checkbox"
+              name="preTreatment"
+              value={form.preTreatment}
+              onChange={updateField} id = "GrassChannel"/>
+              <label for = "GrassChannel">Grass Channel</label>
+
+              <input type = "checkbox"
+              name="preTreatment"
+              value={form.preTreatment}
+              onChange={updateField} id = "StonePad"/>
+              <label for = "StonePad">Stone Pad</label>
+
+              <input type = "checkbox"
+              name="preTreatment"
+              value={form.preTreatment}
+              onChange={updateField} id = "Other"/>
+              <label for = "Other">Other <input name = "preTreatment" value={form.preTreatment} onChange={updateField} /></label>
+
+              <input type = "checkbox"
+              name="preTreatment"
+              value={form.preTreatment}
+              onChange={updateField} id = "none"/>
+              <label for = "none">None</label>
+            </label>
+
+            <label>
+              Check for 
+
+              <input type = "checkbox"
+              name = "treatmentCheck"
+              value = {form.treatmentCheck}
+              onChange = {updateField}
+              id = "sediment"/> 
+              <label for = "sediment">Full of sediment; needs cleanout</label>
+
+              <input type = "checkbox"
+              name = "treatmentCheck"
+              value = {form.treatmentCheck}
+              onChange = {updateField}
+              id = "erosion"/> 
+              <label for = "erosion">Erosion</label>
+
+              <input type = "checkbox"
+              name = "treatmentCheck"
+              value = {form.treatmentCheck}
+              onChange = {updateField}
+              id = "water"/> 
+              <label for = "water">Holding water</label>
+
+              <input type = "checkbox"
+              name = "treatmentCheck"
+              value = {form.treatmentCheck}
+              onChange = {updateField}
+              id = "flow"/> 
+              <label for = "flow">Flow by-passes pre-treatment</label>
+
+              <input type = "checkbox"
+              name = "treatmentCheck"
+              value = {form.treatmentCheck}
+              onChange = {updateField}
+              id = "other"/> 
+              <label for = "other">Other</label>
+
+            </label>
+
+            <label>
+              Pre-Treatment Observations
+              <input name = "treatmentObservation"
+              value = {form.treatmentObservation}
+              onChange = {updateField}/>
+            </label>
+
+            <label>
+              Pre-Treatment Verification 
+              <input name = "treatmentVerification"
+              value = {form.treatmentVerification}
+              onChange = {updateField}/>
+            </label>
+        </div>
+        <div className={`step ${activeStep === 4 ? "active" : ""}`}>
+            <label>
+              BMP Surface Area
+              <input type = "checkbox"
+              name="surfaceArea"
+              value={form.surfaceArea}
+              onChange={updateField} id = "Vegetation"/>
+              <label for = "Vegetation">Vegetation</label>
+
+              <input type = "checkbox"
+              name="surfaceArea"
+              value={form.surfaceArea}
+              onChange={updateField} id = "Mulch"/>
+              <label for = "Mulch">Mulch</label>
+
+              <input type = "checkbox"
+              name="surfaceArea"
+              value={form.surfaceArea}
+              onChange={updateField} id = "Other"/>
+              <label for = "Other">Other <input name = "surfaceArea" value={form.surfaceArea} onChange={updateField} /></label>
+            </label>
+
+            <label>
+              Check for
+              <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "AppearsUndersized"/> 
+              <label for = "AppearsUndersized">Appears undersized</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "PondingDepthTooShallow"/> 
+              <label for = "PondingDepthTooShallow">Ponding depth too shallow</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "PondingDepthTooDeep"/> 
+              <label for = "PondingDepthTooDeep">Ponding depth too deep</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "NotLevel:PondingNotEven"/> 
+              <label for = "NotLevel:PondingNotEven">Not level: ponding not even across surface</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "SinkHoles"/> 
+              <label for = "SinkHoles">Sink holes</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "SedimentCakedOnSurface"/> 
+              <label for = "SedimentCakedOnSurface">Sediment caked on surface</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "standingWater"/> 
+              <label for = "standingWater">Standing water</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "trash"/> 
+              <label for = "trash">Trash</label>
+
+               <input type = "checkbox"
+              name = "surfaceAreaCheck"
+              value = {form.surfaceAreaCheck}
+              onChange = {updateField}
+              id = "Erosion"/> 
+              <label for = "Erosion">Erosion</label>
+            </label>
+
+            <label>
+              Observations
+              <input name = "surfaceAreaComments"
+              value = {form.surfaceAreaComments}
+              onChange = {updateField}/>
+            </label>
+
+            <label>
+              Verification 
+              <input type = "checkbox" 
+              name = "surfaceAreaVerification"
+              value = {form.surfaceAreaVerification}
+              onChange = {updateField} id = "surfaceArea"/>
+              <label for = "surfaceArea">Surface area conforms to plan?
+                If different from plan, note how it is different: <input name = "surfaceAreaVerification" value={form.surfaceAreaVerification} onChange={updateField} /></label>
+
+              <input type = "checkbox" name = "surfaceAreaVerification"
+              value = {form.surfaceAreaVerification} onChange={updateField} id = "pondDepth"/>
+              <label for = "pondDepth">Ponding depth conforms to plan? 
+                If different from plan, note how it is different: <input name = "surfaceAreaVerification" value={form.surfaceAreaVerification} onChange={updateField} /></label>
+            </label>
+        </div>
+        <div className={`step ${activeStep === 5 ? "active" : ""}`}>
+
+            <label>
+              Soil Media
+              <input type = "checkbox"
+              name="soilMedia"
+              value={form.soilMedia}
+              onChange={updateField} id = "BioretentionOrRainGardenMix"/>
+              <label for = "BioretentionOrRainGardenMix">Bioretention or rain garden mix</label>
+
+              <input type = "checkbox"
+              name="soilMedia"
+              value={form.soilMedia}
+              onChange={updateField} id = "Sand"/>
+              <label for = "Sand">Sand</label>
+
+              <input type = "checkbox"
+              name="soilMedia"
+              value={form.soilMedia}
+              onChange={updateField} id = "other"/>
+              <label for = "other">Other <input name = "soilMedia" value={form.soilMedia} onChange={updateField} /></label>
+            </label>
+
+            <labeL>
+              Check for 
+              <input type = "checkbox"
+              name="soilMediaCheck"
+              value={form.soilMediaCheck}
+              onChange={updateField} id = "TooMuchClay"/>
+              <label for = "TooMuchClay">Too much clay or wrong soil type; not permeable enough</label>
+
+               <input type = "checkbox"
+              name="soilMediaCheck"
+              value={form.soilMediaCheck}
+              onChange={updateField} id = "TooShallow"/>
+              <label for = "TooShallow">Too shallow</label>
+
+              <input type = "checkbox"
+              name="soilMediaCheck"
+              value={form.soilMediaCheck}
+              onChange={updateField} id = "other"/>
+              <label for = "other">Other <input name = "soilMediaCheck" value={form.soilMediaCheck} onChange={updateField} /></label>
+            </labeL>
+
+            <label>
+              Observations
+              <input name = "soilMediaComments"
+              value = {form.soilMediaComments}
+              onChange = {updateField}/>
+            </label>
+
+            <label>
+              Verification
+              <input  type = "checkbox"
+              name = "soilMediaVerification"
+              value = {form.soilMediaVerification}
+              onChange = {updateField} id = "soilMedia"/>
+              <label for = "soilMedia">Soil media appears to conform to plan?
+                If different from plan, note how it is different: <input name = "soilMediaVerification" value={form.soilMediaVerification} onChange={updateField} /></label>
+            </label>
+        </div>
+        <div className={`step ${activeStep === 6 ? "active" : ""}`}>
+
+        <label>
+          Check for 
+          <input type = "checkbox"
+          name="sideSlopesCheck"
+          value={form.sideSlopesCheck}
+          onChange={updateField} id = "Erosion"/>
+          <label for = "Erosion">Erosion</label>
+
+          <input type = "checkbox"
+          name="sideSlopesCheck"
+          value={form.sideSlopesCheck}
+          onChange={updateField} id = "Unstable"/>
+          <label for = "Unstable">Unstable</label>
+
+          <input type = "checkbox"
+          name="sideSlopesCheck"
+          value={form.sideSlopesCheck}
+          onChange={updateField} id = "other"/>
+          <label for = "other">Other <input name = "sideSlopesCheck" value={form.sideSlopesCheck} onChange={updateField} /></label>
+        </label>
+
+        <label>
+          Observations
+          <input name = "sideSlopesComments"
+          value = {form.sideSlopesComments}
+          onChange = {updateField}/>
+        </label>
+
+        <label>
+          Verification
+          <input name = "sideSlopesVerification"
+          value = {form.sideSlopesVerification}
+          onChange = {updateField}/>
+        </label>
+        </div>
+
+        <div className={`step ${activeStep === 7 ? "active" : ""}`}>
+            <label>
+              Vegetation
+              <input type = "checkbox"
+              name="vegetation"
+              value={form.vegetation}
+              onChange={updateField} id = "Trees"/>
+              <label for = "Trees">Trees</label>
+
+              <input type = "checkbox"
+              name="vegetation"
+              value={form.vegetation}
+              onChange={updateField} id = "Shrubs"/>
+              <label for = "Shrubs">Shrubs</label>
+
+              <input type = "checkbox"
+              name="vegetation"
+              value={form.vegetation}
+              onChange={updateField} id = "Herbaceous"/>
+              <label for = "Herbaceous">Herbaceous</label>
+
+              <input type = "checkbox"
+              name="vegetation"
+              value={form.vegetation}
+              onChange={updateField} id = "Other"/>
+              <label for = "Other">Other <input name = "vegetation" value={form.vegetation} onChange={updateField} /></label>
+            </label>
+
+            <label>
+              Check for
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "CoveredWithVegetation"/>
+              <label for = "CoveredWithVegetation">% surface area covered with vegetation <input name = "vegetationCheck" value={form.vegetationCheck} onChange={updateField} /></label>
+
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "ManyBareSpots"/>
+              <label for = "ManyBareSpots">Many bare spots</label>
+
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "Dead/diseased/unhealthyPlants"/>
+              <label for = "Dead/diseased/unhealthyPlants">Dead/diseased/unhealthy plants</label>
+
+              
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "Overgrown"/>
+              <label for = "Overgrown">Overgrown</label>
+
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "Invasives"/>
+              <label for = "Invasives">Invasives</label>
+
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "TooMuchMulch"/>
+              <label for = "TooMuchMulch">Too much mulch</label>
+
+              <input type = "checkbox"
+              name="vegetationCheck"
+              value={form.vegetationCheck}
+              onChange={updateField} id = "Other"/>
+              <label for = "Other">Other <input name = "vegetationCheck" value={form.vegetationCheck} onChange={updateField} /></label>
+
+            </label>
+
+            <label>
+              Observations
+              <input name = "vegetationComments"
+              value = {form.vegetationComments}
+              onChange = {updateField}/>
+            </label>
+
+            <label>
+              Verification
+              <input type = "checkbox"
+              name = "vegetationVerification"
+              value = {form.vegetationVerification}
+              onChange = {updateField} id = "vegetation"/>
+              <label for = "vegetation">Vegetation generally conforms to plan OR vegetative cover is adequate?
+                If different from plan, note how it is different: <input name = "vegetationVerification" value={form.vegetationVerification} onChange={updateField} /></label>
+            </label>
+        </div>
+        <div className={`step ${activeStep === 8 ? "active" : ""}`}>
+            <label>
+              Outlets
+              <input type = "checkbox"
+              name="outlets"
+              value={form.outlets}
+              onChange={updateField} id = "underdrain(s)"/>
+              <label for = "underdrain(s)">Underdrains</label>
+
+              <input type = "checkbox"
+              name="outlets"
+              value={form.outlets}
+              onChange={updateField} id = "outletStructure"/>
+              <label for = "outletStructure">Outlet Structure @ ponding depth</label>
+
+              <input type = "checkbox"
+              name="outlets"
+              value={form.outlets}
+              onChange={updateField} id = "other"/>
+              <label for = "other">Other <input name = "outlets" value={form.outlets} onChange={updateField} /></label>
+            </label>
+
+            <label>
+              Check for 
+              <input type = "checkbox"
+              name="outletsCheck"
+              value={form.outletsCheck}
+              onChange={updateField} id = "Obstruction/clogging"/>
+              <label for = "Obstruction/clogging">Obstruction/Clogging</label>
+
+              <input type = "checkbox"
+              name="outletsCheck"
+              value={form.outletsCheck}
+              onChange={updateField} id = "byPassing"/>
+              <label for = "byPassing">By-passing or short-circuiting treatment</label>
+
+              <input type = "checkbox"
+              name="outletsCheck"
+              value={form.outletsCheck}
+              onChange={updateField} id = "erosion"/>
+              <label for = "erosion">Erosion</label>
+
+              <input type = "checkbox"
+              name="outletsCheck"
+              value={form.outletsCheck}
+              onChange={updateField} id = "StructualProblem"/>
+              <label for = "StructualProblem">Structural Problem</label>
+
+              <input type = "checkbox"
+              name="outletsCheck"
+              value={form.outletsCheck}
+              onChange={updateField} id = "other"/>
+              <label for = "other">Other <input name = "outletsCheck" value={form.outletsCheck} onChange={updateField} /></label>
+            </label>
+
+            <label>
+              Observations
+              <input name = "outletsComments"
+              value = {form.outletsComments}
+              onChange = {updateField}/>
+            </label>
+
+            <label>
+              Verification
+              <input name = "outletsVerification"
+              value = {form.outletsVerification}
+              onChange = {updateField}/>
+            </label>
+        </div>
+
+        <div className={`step ${activeStep === 9 ? "active" : ""}`}>
+
+            Other
+            <input name = "other"
+            value = {form.other}
+            onChange = {updateField}/>
+
+            {/*This is what should be in the email*/}
+            Issues to Refer to Higher Authority: 
+            <input name = "issues"
+            value = {form.issues}
+            onChange = {updateField}/>
+
+            <label>
+            Verification
+            <input type = "checkbox"
+            name = "verification"
+            value = {form.verification}
+            onChange = {updateField} id = "functioningProperly"/> 
+            <label for = "functioningProperly">BMP is Functioning properly and as designed for pollutant removal</label>
+
+             <input type = "checkbox"
+            name = "verification"
+            value = {form.verification}
+            onChange = {updateField} id = "requiresMaintence"/> 
+            <label for = "requiresMaintence">BMP requires corrective or preventative maintenance or rehabilitation to maintain
+              its function for pollutant removal. <br/> Actions to be completed within one year: <input name = "verification" value={form.verification} onChange={updateField} />
+            </label>
+
+             <input type = "checkbox"
+            name = "verification"
+            value = {form.verification}
+            onChange = {updateField} id = "downgrade"/> 
+            <label for = "downgrade">BMP recommended to be downgraded for pollutant removal.</label>
+            </label>
+        </div>
+        
+        <div className="button-container">
+          <button
+            type="button"
+            className="prev"
+            onClick={() => setActiveStep((step) => Math.max(step - 1, 0))}
+            disabled={activeStep === 0}
+          >
+            Previous
+            </button>
+          <button
+            type="button"
+            className="next"
+            onClick={() => setActiveStep((step) => Math.min(step + 1, stepCount - 1))}
+            disabled={activeStep === stepCount - 1}
+          >
+            Next
+            </button>
+        </div>
 
         <div className="form-actions">
           <button type="submit" disabled={loading}>
