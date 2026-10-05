@@ -4,9 +4,7 @@ import "./App.css";
 
 const API_URL = "http://localhost:8000";
 
-//This is a stand in
-//will need to be changed to fit the 
-//pdf once it is live
+//for the vegetated form
 const vegetatedBMPForm = {
   dateOfInspection: "",
   BMPName: "",
@@ -20,47 +18,66 @@ const vegetatedBMPForm = {
   PhotoNum: "",
   present: false,
 
-  drainageCheck: "",
+  drainageCheck: [],
+  drainageCheckStockpiles: "",
+  drainageCheckOther: "",
   drainageComments: "",
-  drainageVerification: "",
+  drainageVerification: [],
+  drainageVerificationDetails: "",
   
-  inletsPractices: "",
-  inletsCheck: "",
+  inletsPractices: [],
+  inletsPracticesOther: "",
+  inletsCheck: [],
   inletsComments: "",
   inletsVerification: "",
 
-  preTreatment: "",
-  preTreatmentCheck: "",
+  preTreatment: [],
+  preTreatmentOther: "",
+  preTreatmentCheck: [],
   preTreatmentComments: "",
   preTreatmentVerification: "",
 
-  surfaceArea:"",
-  surfaceAreaCheck: "",
+  surfaceArea: [],
+  surfaceAreaOther: "",
+  surfaceAreaCheck: [],
   surfaceAreaComments: "",
-  surfaceAreaVerification: "",
+  surfaceAreaVerification: [],
+  surfaceAreaVerificationDetails1: "",
+  surfaceAreaVerificationDetails2: "",
 
-  soilMedia: "",
-  soilMediaCheck: "",
+  soilMedia: [],
+  soilMediaOther: "",
+  soilMediaCheck: [],
+  soilMediaCheckOther: "",
   soilMediaComments: "",
-  soilMediaVerification: "",
+  soilMediaVerification: [],
+  soilMediaVerificationDetails: "",
 
-  sideSlopesCheck: "",
+  sideSlopesCheck: [],
+  sideSlopesCheckOther: "",
   sideSlopesComments: "",
   sideSlopesVerification: "",
 
-  vegetation: "",
-  vegetationCheck: "",
+  vegetation: [],
+  vegetationOther: "",
+  vegetationCheck: [],
+  vegetationCoverage: "",
+  vegetationCheckOther: "",
   vegetationComments: "",
-  vegetationVerification: "",
+  vegetationVerification: [],
+  vegetationVerificationDetails: "",
 
-  outlets: "",
-  outletsCheck: "",
+  outlets: [],
+  outletsOther: "",
+  outletsCheck: [],
+  outletsCheckOther: "",
   outletsComments: "",
   outletsVerification: "",
 
   other: "",
   issues: "",
-  verification: "",
+  verification: [],
+  verificationDetails: "",
 
   site_name: "",
   parcel_id: "",
@@ -70,6 +87,29 @@ const vegetatedBMPForm = {
   longitude: null,
   object_id: null,
 };
+
+const checkboxArrayFields = [
+  "drainageCheck",
+  "drainageVerification",
+  "inletsPractices",
+  "inletsCheck",
+  "preTreatment",
+  "preTreatmentCheck",
+  "treatmentCheck",
+  "surfaceArea",
+  "surfaceAreaCheck",
+  "surfaceAreaVerification",
+  "soilMedia",
+  "soilMediaCheck",
+  "soilMediaVerification",
+  "sideSlopesCheck",
+  "vegetation",
+  "vegetationCheck",
+  "vegetationVerification",
+  "outlets",
+  "outletsCheck",
+  "verification",
+];
 
 export default function App() {
   const [form, setForm] = useState(vegetatedBMPForm);
@@ -133,9 +173,27 @@ export default function App() {
   function updateField(event) {
     const { name, value, type, checked } = event.target;
 
+    if (type === "checkbox") {
+      if (name === "present") {
+        setForm((current) => ({ ...current, present: checked }));
+        return;
+      }
+
+      const option = event.target.id || value;
+      setForm((current) => {
+        const selected = Array.isArray(current[name]) ? current[name] : [];
+        const nextSelected = checked
+          ? [...new Set([...selected, option])]
+          : selected.filter((item) => item !== option);
+
+        return { ...current, [name]: nextSelected };
+      });
+      return;
+    }
+
     setForm((current) => ({
       ...current,
-      [name]: type === "checkbox" ? checked : value,
+      [name]: value,
     }));
 
     setFieldErrors((current) => {
@@ -154,10 +212,10 @@ export default function App() {
       setForm((current) => ({
         ...current,
         object_id: null,
+        BMPNumber: "",
         site_name: "",
         parcel_id: "",
         zoning: "",
-        site_address: "",
         latitude: null,
         longitude: null,
       }));
@@ -168,6 +226,8 @@ export default function App() {
     setForm((current) => ({
       ...current,
       ...location,
+      BMPNumber: location.BMPNumber ?? location.object_id ?? "",
+      siteAddress: location.siteAddress ?? location.site_address ?? current.siteAddress,
     }));
   }, []);
 
@@ -178,12 +238,19 @@ export default function App() {
     setFieldErrors({});
 
     try {
+      const requestData = { ...form };
+      for (const field of checkboxArrayFields) {
+        if (!Array.isArray(requestData[field])) {
+          requestData[field] = [];
+        }
+      }
+
       const response = await fetch(`${API_URL}/fill-pdf`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify(requestData),
       });
 
       if (!response.ok) {
@@ -303,6 +370,7 @@ export default function App() {
             name="BMPNumber"
             value={form.BMPNumber}
             onChange={updateField}
+            required
             aria-invalid={Boolean(fieldErrors.BMPNumber)}
             aria-describedby={fieldErrors.BMPNumber ? "BMPNumber-error" : undefined}
           />
@@ -319,6 +387,7 @@ export default function App() {
               name="InspectionType"
               value={form.InspectionType}
               onChange={updateField}
+              required
             >
               <option value="Verification 1st Inspection for Permit Cycle">Verification 1st Inspection for Permit Cycle</option>
               <option value = "Verification Re-Inspection To Confirm Corrective Actions">Verification Re-Inspection To Confirm Corrective Actions</option>
@@ -332,6 +401,7 @@ export default function App() {
             name="BMPType"
             value={form.BMPType}
             onChange={updateField}
+            required
           >
             <option value="Stormwater Retrofit">Stormwater Retrofit</option>
             <option value="New LID Practice">New LID Practice</option>
@@ -346,6 +416,7 @@ export default function App() {
             name="ServiceDate"
             value={form.ServiceDate}
             onChange={updateField}
+            required
           />
         </label>
         
@@ -353,10 +424,11 @@ export default function App() {
         <label>
           Site address
           <input
-            name="site_address"
-            value={form.site_address}
+            name="siteAddress"
+            value={form.siteAddress}
             onChange={updateField}
-            placeholder="Filled by reverse geocoding if configured"
+            required
+            placeholder="Enter the site address"
           />
         </label>
 
@@ -366,6 +438,7 @@ export default function App() {
             name="InspectorVerification"
             value={form.InspectorVerification}
             onChange={updateField}
+            required
           />
         </label>
 
@@ -375,6 +448,7 @@ export default function App() {
             name="InspectorCreds"
             value={form.InspectorCreds}
             onChange={updateField}
+            required
           />
         </label>
 
@@ -385,6 +459,7 @@ export default function App() {
             name="PhotoNum"
             value={form.PhotoNum}
             onChange={updateField}
+            required
             aria-invalid={Boolean(fieldErrors.PhotoNum)}
             aria-describedby={fieldErrors.PhotoNum ? "PhotoNum-error" : undefined}
           />
@@ -395,49 +470,48 @@ export default function App() {
           )}
         </label>
 
-        <label>
-          Is BMP Still Present?
+        <label className="checkbox-label">
           <input
             type="checkbox"
             name="present"
             checked={form.present}
             onChange={updateField}
           />
+          Is BMP Still Present?
         </label>
 
         </div>
         <div className={`step ${activeStep === 1 ? "active" : ""}`}>
-            <label>
-          Check for
-           <input type = "checkbox"
-            name="drainageCheck"
-            value={form.drainageCheck}
-            onChange={updateField} id = "erosion"/>
-            <label for = "erosion">Erosion</label>
-            <input type = "checkbox"
-            name="drainageCheck"
-            value={form.drainageCheck}
-            onChange={updateField}  id = "sediment"/>
-            <label for = "sediment">Sediment/Grit/Dirt</label>
-
-            <input type = "checkbox"
-            name="drainageCheck"
-            value={form.drainageCheck}
-            onChange={updateField} id = "bare-soil"/>
-            <label for = "bare-soil">Bare Soil</label>
-
-            <input type = "checkbox"
-            name="drainageCheck"
-            value={form.drainageCheck}
-            onChange={updateField} id = "chemicals"/>
-            <label for = "chemicals">Chemicals, oil, etc.</label>
-
-            <input type = "checkbox"
-            name="drainageCheck"
-            value={form.drainageCheck}
-            onChange={updateField} id = "other"/>
-            <label for = "other">Other</label>
-            </label>
+          <div className="checkbox-group-label checkbox-list">
+            <span className="checkbox-group-heading">Drainage</span>
+            <span className="checkbox-group-subheading">Check for</span>
+            <div className="checkbox-option">
+              <label htmlFor="erosion">Erosion</label>
+              <input type="checkbox" name="drainageCheck" value="erosion" checked={form.drainageCheck.includes("erosion")} onChange={updateField} id="erosion" />
+            </div>
+            <div className="checkbox-option">
+              <label htmlFor="sediment">Sediment/Grit/Dirt</label>
+              <input type="checkbox" name="drainageCheck" value="sediment" checked={form.drainageCheck.includes("sediment")} onChange={updateField} id="sediment" />
+            </div>
+            <div className="checkbox-option checkbox-option-with-detail">
+              <label htmlFor="stockpiles">Stockpiles</label>
+              <input type="checkbox" name="drainageCheck" value="stockpiles" checked={form.drainageCheck.includes("stockpiles")} onChange={updateField} id="stockpiles" />
+              <input name="drainageCheckStockpiles" value={form.drainageCheckStockpiles} onChange={updateField} aria-label="Stockpiles details (optional)" />
+            </div>
+            <div className="checkbox-option">
+              <label htmlFor="bare-soil">Bare Soil</label>
+              <input type="checkbox" name="drainageCheck" value="bare-soil" checked={form.drainageCheck.includes("bare-soil")} onChange={updateField} id="bare-soil" />
+            </div>
+            <div className="checkbox-option">
+              <label htmlFor="chemicals">Chemicals, oil, etc.</label>
+              <input type="checkbox" name="drainageCheck" value="chemicals" checked={form.drainageCheck.includes("chemicals")} onChange={updateField} id="chemicals" />
+            </div>
+            <div className="checkbox-option checkbox-option-with-detail">
+              <label htmlFor="other">Other</label>
+              <input type="checkbox" name="drainageCheck" value="other" checked={form.drainageCheck.includes("other")} onChange={updateField} id="other" />
+              <input name="drainageCheckOther" value={form.drainageCheckOther} onChange={updateField} aria-label="Other drainage details (optional)" />
+            </div>
+          </div>
 
             <label>
           Drainage Observations
@@ -448,19 +522,19 @@ export default function App() {
           />
         </label>
 
-        <label>
-          Drainage Verification
+            <label className="checkbox-group-label">
+          <span className="checkbox-group-heading">Drainage Verification</span>
           <input type = "checkbox"
             name="drainageVerification"
             value={form.drainageVerification}
             onChange={updateField} id = "verification"/>
             <label for = "verification">Drainage area conforms to plan? 
-              If different from plan, not how it is different: <input name = "drainageVerification" value={form.drainageVerification} onChange={updateField} /></label>
+              If different from plan, not how it is different: <input name = "drainageVerificationDetails" value={form.drainageVerificationDetails} onChange={updateField} /></label>
         </label>
         </div>
         <div className={`step ${activeStep === 2 ? "active" : ""}`}>
-           <label>
-            Inlets to Practices
+           <label className="checkbox-group-label">
+            <span className="checkbox-group-heading">Inlets to Practices</span>
             <input type = "checkbox"
             name="inletsPractices"
             value={form.inletsPractices}
@@ -483,11 +557,11 @@ export default function App() {
             name="inletsPractices"
             value={form.inletsPractices}
             onChange={updateField} id = "other"/>
-            <label for = "other">Other <input name = "inletsPractices" value={form.inletsPractices} onChange={updateField} /></label>
+            <label for = "other">Other <input name = "inletsPracticesOther" value={form.inletsPracticesOther} onChange={updateField} /></label>
             </label> 
 
-            <label>
-              Check for
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Check for</span>
               <input type = "checkbox"
               name="inletsCheck"
               value={form.inletsCheck}
@@ -532,8 +606,8 @@ export default function App() {
         </label>
         </div>
         <div className={`step ${activeStep === 3 ? "active" : ""}`}>
-            <label>
-              Pre-Treatment
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Pre-Treatment</span>
               <input type = "checkbox"
               name="preTreatment"
               value={form.preTreatment}
@@ -562,7 +636,7 @@ export default function App() {
               name="preTreatment"
               value={form.preTreatment}
               onChange={updateField} id = "Other"/>
-              <label for = "Other">Other <input name = "preTreatment" value={form.preTreatment} onChange={updateField} /></label>
+              <label for = "Other">Other <input name = "preTreatmentOther" value={form.preTreatmentOther} onChange={updateField} /></label>
 
               <input type = "checkbox"
               name="preTreatment"
@@ -571,40 +645,40 @@ export default function App() {
               <label for = "none">None</label>
             </label>
 
-            <label>
-              Check for 
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Check for</span>
 
               <input type = "checkbox"
-              name = "treatmentCheck"
-              value = {form.treatmentCheck}
+              name = "preTreatmentCheck"
+              value = {form.preTreatmentCheck}
               onChange = {updateField}
               id = "sediment"/> 
               <label for = "sediment">Full of sediment; needs cleanout</label>
 
               <input type = "checkbox"
-              name = "treatmentCheck"
-              value = {form.treatmentCheck}
+              name = "preTreatmentCheck"
+              value = {form.preTreatmentCheck}
               onChange = {updateField}
               id = "erosion"/> 
               <label for = "erosion">Erosion</label>
 
               <input type = "checkbox"
-              name = "treatmentCheck"
-              value = {form.treatmentCheck}
+              name = "preTreatmentCheck"
+              value = {form.preTreatmentCheck}
               onChange = {updateField}
               id = "water"/> 
               <label for = "water">Holding water</label>
 
               <input type = "checkbox"
-              name = "treatmentCheck"
-              value = {form.treatmentCheck}
+              name = "preTreatmentCheck"
+              value = {form.preTreatmentCheck}
               onChange = {updateField}
               id = "flow"/> 
               <label for = "flow">Flow by-passes pre-treatment</label>
 
               <input type = "checkbox"
-              name = "treatmentCheck"
-              value = {form.treatmentCheck}
+              name = "preTreatmentCheck"
+              value = {form.preTreatmentCheck}
               onChange = {updateField}
               id = "other"/> 
               <label for = "other">Other</label>
@@ -613,21 +687,21 @@ export default function App() {
 
             <label>
               Pre-Treatment Observations
-              <input name = "treatmentObservation"
-              value = {form.treatmentObservation}
+              <input name = "preTreatmentComments"
+              value = {form.preTreatmentComments}
               onChange = {updateField}/>
             </label>
 
             <label>
               Pre-Treatment Verification 
-              <input name = "treatmentVerification"
-              value = {form.treatmentVerification}
+              <input name = "preTreatmentVerification"
+              value = {form.preTreatmentVerification}
               onChange = {updateField}/>
             </label>
         </div>
         <div className={`step ${activeStep === 4 ? "active" : ""}`}>
-            <label>
-              BMP Surface Area
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">BMP Surface Area</span>
               <input type = "checkbox"
               name="surfaceArea"
               value={form.surfaceArea}
@@ -644,11 +718,11 @@ export default function App() {
               name="surfaceArea"
               value={form.surfaceArea}
               onChange={updateField} id = "Other"/>
-              <label for = "Other">Other <input name = "surfaceArea" value={form.surfaceArea} onChange={updateField} /></label>
+              <label for = "Other">Other <input name = "surfaceAreaOther" value={form.surfaceAreaOther} onChange={updateField} /></label>
             </label>
 
-            <label>
-              Check for
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Check for</span>
               <input type = "checkbox"
               name = "surfaceAreaCheck"
               value = {form.surfaceAreaCheck}
@@ -720,25 +794,25 @@ export default function App() {
               onChange = {updateField}/>
             </label>
 
-            <label>
-              Verification 
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Verification</span>
               <input type = "checkbox" 
               name = "surfaceAreaVerification"
               value = {form.surfaceAreaVerification}
               onChange = {updateField} id = "surfaceArea"/>
               <label for = "surfaceArea">Surface area conforms to plan?
-                If different from plan, note how it is different: <input name = "surfaceAreaVerification" value={form.surfaceAreaVerification} onChange={updateField} /></label>
+                If different from plan, note how it is different: <input name = "surfaceAreaVerificationDetails1" value={form.surfaceAreaVerificationDetails1} onChange={updateField} /></label>
 
               <input type = "checkbox" name = "surfaceAreaVerification"
               value = {form.surfaceAreaVerification} onChange={updateField} id = "pondDepth"/>
               <label for = "pondDepth">Ponding depth conforms to plan? 
-                If different from plan, note how it is different: <input name = "surfaceAreaVerification" value={form.surfaceAreaVerification} onChange={updateField} /></label>
+                If different from plan, note how it is different: <input name = "surfaceAreaVerificationDetails2" value={form.surfaceAreaVerificationDetails2} onChange={updateField} /></label>
             </label>
         </div>
         <div className={`step ${activeStep === 5 ? "active" : ""}`}>
 
-            <label>
-              Soil Media
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Soil Media</span>
               <input type = "checkbox"
               name="soilMedia"
               value={form.soilMedia}
@@ -755,11 +829,11 @@ export default function App() {
               name="soilMedia"
               value={form.soilMedia}
               onChange={updateField} id = "other"/>
-              <label for = "other">Other <input name = "soilMedia" value={form.soilMedia} onChange={updateField} /></label>
+              <label for = "other">Other <input name = "soilMediaOther" value={form.soilMediaOther} onChange={updateField} /></label>
             </label>
 
-            <labeL>
-              Check for 
+            <labeL className="checkbox-group-label">
+              <span className="checkbox-group-heading">Check for</span>
               <input type = "checkbox"
               name="soilMediaCheck"
               value={form.soilMediaCheck}
@@ -776,7 +850,7 @@ export default function App() {
               name="soilMediaCheck"
               value={form.soilMediaCheck}
               onChange={updateField} id = "other"/>
-              <label for = "other">Other <input name = "soilMediaCheck" value={form.soilMediaCheck} onChange={updateField} /></label>
+              <label for = "other">Other <input name = "soilMediaCheckOther" value={form.soilMediaCheckOther} onChange={updateField} /></label>
             </labeL>
 
             <label>
@@ -786,20 +860,21 @@ export default function App() {
               onChange = {updateField}/>
             </label>
 
-            <label>
-              Verification
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Verification</span>
               <input  type = "checkbox"
               name = "soilMediaVerification"
               value = {form.soilMediaVerification}
               onChange = {updateField} id = "soilMedia"/>
               <label for = "soilMedia">Soil media appears to conform to plan?
-                If different from plan, note how it is different: <input name = "soilMediaVerification" value={form.soilMediaVerification} onChange={updateField} /></label>
+                If different from plan, note how it is different: <input name = "soilMediaVerificationDetails" value={form.soilMediaVerificationDetails} onChange={updateField} /></label>
             </label>
         </div>
         <div className={`step ${activeStep === 6 ? "active" : ""}`}>
 
-        <label>
-          Check for 
+        <label className="checkbox-group-label">
+          <span className="checkbox-group-heading">Side Slopes</span>
+          <span className="checkbox-group-heading">Check for</span>
           <input type = "checkbox"
           name="sideSlopesCheck"
           value={form.sideSlopesCheck}
@@ -816,7 +891,7 @@ export default function App() {
           name="sideSlopesCheck"
           value={form.sideSlopesCheck}
           onChange={updateField} id = "other"/>
-          <label for = "other">Other <input name = "sideSlopesCheck" value={form.sideSlopesCheck} onChange={updateField} /></label>
+          <label for = "other">Other <input name = "sideSlopesCheckOther" value={form.sideSlopesCheckOther} onChange={updateField} /></label>
         </label>
 
         <label>
@@ -835,8 +910,8 @@ export default function App() {
         </div>
 
         <div className={`step ${activeStep === 7 ? "active" : ""}`}>
-            <label>
-              Vegetation
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Vegetation</span>
               <input type = "checkbox"
               name="vegetation"
               value={form.vegetation}
@@ -859,16 +934,16 @@ export default function App() {
               name="vegetation"
               value={form.vegetation}
               onChange={updateField} id = "Other"/>
-              <label for = "Other">Other <input name = "vegetation" value={form.vegetation} onChange={updateField} /></label>
+              <label for = "Other">Other <input name = "vegetationOther" value={form.vegetationOther} onChange={updateField} /></label>
             </label>
 
-            <label>
-              Check for
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Check for</span>
               <input type = "checkbox"
               name="vegetationCheck"
               value={form.vegetationCheck}
               onChange={updateField} id = "CoveredWithVegetation"/>
-              <label for = "CoveredWithVegetation">% surface area covered with vegetation <input name = "vegetationCheck" value={form.vegetationCheck} onChange={updateField} /></label>
+              <label for = "CoveredWithVegetation">% surface area covered with vegetation <input name = "vegetationCoverage" value={form.vegetationCoverage} onChange={updateField} /></label>
 
               <input type = "checkbox"
               name="vegetationCheck"
@@ -905,7 +980,7 @@ export default function App() {
               name="vegetationCheck"
               value={form.vegetationCheck}
               onChange={updateField} id = "Other"/>
-              <label for = "Other">Other <input name = "vegetationCheck" value={form.vegetationCheck} onChange={updateField} /></label>
+              <label for = "Other">Other <input name = "vegetationCheckOther" value={form.vegetationCheckOther} onChange={updateField} /></label>
 
             </label>
 
@@ -916,19 +991,19 @@ export default function App() {
               onChange = {updateField}/>
             </label>
 
-            <label>
-              Verification
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Verification</span>
               <input type = "checkbox"
               name = "vegetationVerification"
               value = {form.vegetationVerification}
               onChange = {updateField} id = "vegetation"/>
               <label for = "vegetation">Vegetation generally conforms to plan OR vegetative cover is adequate?
-                If different from plan, note how it is different: <input name = "vegetationVerification" value={form.vegetationVerification} onChange={updateField} /></label>
+                If different from plan, note how it is different: <input name = "vegetationVerificationDetails" value={form.vegetationVerificationDetails} onChange={updateField} /></label>
             </label>
         </div>
         <div className={`step ${activeStep === 8 ? "active" : ""}`}>
-            <label>
-              Outlets
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Outlets</span>
               <input type = "checkbox"
               name="outlets"
               value={form.outlets}
@@ -945,11 +1020,11 @@ export default function App() {
               name="outlets"
               value={form.outlets}
               onChange={updateField} id = "other"/>
-              <label for = "other">Other <input name = "outlets" value={form.outlets} onChange={updateField} /></label>
+              <label for = "other">Other <input name = "outletsOther" value={form.outletsOther} onChange={updateField} /></label>
             </label>
 
-            <label>
-              Check for 
+            <label className="checkbox-group-label">
+              <span className="checkbox-group-heading">Check for</span>
               <input type = "checkbox"
               name="outletsCheck"
               value={form.outletsCheck}
@@ -978,7 +1053,7 @@ export default function App() {
               name="outletsCheck"
               value={form.outletsCheck}
               onChange={updateField} id = "other"/>
-              <label for = "other">Other <input name = "outletsCheck" value={form.outletsCheck} onChange={updateField} /></label>
+              <label for = "other">Other <input name = "outletsCheckOther" value={form.outletsCheckOther} onChange={updateField} /></label>
             </label>
 
             <label>
@@ -1003,14 +1078,14 @@ export default function App() {
             value = {form.other}
             onChange = {updateField}/>
 
-            {/*This is what should be in the email*/}
+            {/*This is what should be in the email?*/}
             Issues to Refer to Higher Authority: 
             <input name = "issues"
             value = {form.issues}
             onChange = {updateField}/>
 
-            <label>
-            Verification
+            <label className="checkbox-group-label">
+            <span className="checkbox-group-heading">Verification</span>
             <input type = "checkbox"
             name = "verification"
             value = {form.verification}
@@ -1020,9 +1095,9 @@ export default function App() {
              <input type = "checkbox"
             name = "verification"
             value = {form.verification}
-            onChange = {updateField} id = "requiresMaintence"/> 
-            <label for = "requiresMaintence">BMP requires corrective or preventative maintenance or rehabilitation to maintain
-              its function for pollutant removal. <br/> Actions to be completed within one year: <input name = "verification" value={form.verification} onChange={updateField} />
+            onChange = {updateField} id = "requiresMaintenance"/> 
+            <label for = "requiresMaintenance">BMP requires corrective or preventative maintenance or rehabilitation to maintain
+              its function for pollutant removal. <br/> Actions to be completed within one year: <input name = "verificationDetails" value={form.verificationDetails} onChange={updateField} />
             </label>
 
              <input type = "checkbox"
@@ -1062,7 +1137,6 @@ export default function App() {
           </button>
         </div>
       </form>
-
       {Object.keys(fieldErrors).length > 0 && (
         <section className="validation-errors" role="alert" aria-live="assertive">
           <h2>Check these fields</h2>
@@ -1078,11 +1152,7 @@ export default function App() {
         </section>
       )}
 
-      {message && (
-        <p className="status-message">
-          {message}
-        </p>
-      )}
+      {message && <p className="status-message">{message}</p>}
 
       {previewUrl && (
         <section className="preview-panel">

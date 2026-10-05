@@ -7,7 +7,7 @@ import FeatureLayer from "@arcgis/core/layers/FeatureLayer.js";
 
 const ARCGIS_WEB_MAP_ID = "cee0d0547e5f41aaa7b1f855fc8dfc84";
 const ARCGIS_LAYER_URL =
-  "https://services1.arcgis.com/diQbEFavWah0WAHd/arcgis/rest/services/Transit_Stops__view/FeatureServer/0";
+  "https://services1.arcgis.com/diQbEFavWah0WAHd/arcgis/rest/services/Layers/FeatureServer/6";
 
 export default function ArcgisMapPicker({
   onLocationSelected,
@@ -20,14 +20,12 @@ export default function ArcgisMapPicker({
     }
 
     let disposed = false;
+    let selectionSequence = 0;
 
-    //transit layer is a stand in
-    //we will need to change this once we get the
-    //stormwater site layer and edit the outfields
-    const transitLayer = new FeatureLayer({
+    const BMPlayer = new FeatureLayer({
       url: ARCGIS_LAYER_URL,
-      outFields: ["OBJECTID", "Name", "Spotype"],
-      popupEnabled: false,
+      outFields: ["OBJECTID"],
+      popupEnabled: true,
     });
 
     const map = new WebMap({
@@ -35,7 +33,7 @@ export default function ArcgisMapPicker({
         id: ARCGIS_WEB_MAP_ID,
       },
     });
-    map.add(transitLayer);
+    map.add(BMPlayer);
 
     const view = new MapView({
       container: mapElement.current,
@@ -44,53 +42,57 @@ export default function ArcgisMapPicker({
       zoom: 14,
     });
 
-    transitLayer
+    BMPlayer
       .load()
       .then(() => {
-        if (!disposed && transitLayer.fullExtent) {
-          return view.goTo(transitLayer.fullExtent.expand(1.25));
+        if (!disposed && BMPlayer.fullExtent) {
+          return view.goTo(BMPlayer.fullExtent.expand(1.25));
         }
 
         return undefined;
       })
       .catch((error) => {
         if (error.name !== "AbortError") {
-          console.error("Transit Stops layer failed to load:", error);
+          console.error("BMP layer failed to load:", error);
         }
       });
 
     const clickHandle = view.on(
       "click",
       async (event) => {
+        const currentSequence = ++selectionSequence;
+
         try {
           const response = await view.hitTest(event, {
-            include: transitLayer,
+            include: BMPlayer,
           });
 
           const result = response.results.find(
             (item) =>
               item.graphic &&
-              item.graphic.layer === transitLayer
+              item.graphic.layer === BMPlayer
           );
 
           if (!result) {
-            onLocationSelected(null);
+            if (!disposed && currentSequence === selectionSequence) {
+              onLocationSelected(null);
+            }
             return;
           }
 
           const graphic = result.graphic;
           const attributes = graphic.attributes;
           const point = event.mapPoint;
+          const objectId = attributes.OBJECTID;
 
-          onLocationSelected({
-            object_id: attributes.OBJECTID,
-            site_name: attributes.Name || "",
-            parcel_id: String(attributes.OBJECTID || ""),
-            zoning: attributes.Spotype || "",
-            site_address: "",
-            latitude: point.latitude,
-            longitude: point.longitude,
-          });
+          if (!disposed && currentSequence === selectionSequence) {
+            onLocationSelected({
+              object_id: objectId,
+              BMPNumber: objectId,
+              latitude: point.latitude,
+              longitude: point.longitude,
+            });
+          }
         } catch (error) {
           if (error.name !== "AbortError") {
             console.error("ArcGIS selection failed:", error);

@@ -100,11 +100,47 @@
   font-weight: 600;
 }
 
-.inspection-form label:has(input[type="checkbox"]) {
+.inspection-form label:has(input[type="checkbox"]):not(.checkbox-group-label) {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 1rem 0.75rem;
+}
+
+.inspection-form .checkbox-group-label {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.8rem 0.55rem;
+  min-width: 0;
+}
+
+.inspection-form .checkbox-group-heading {
+  grid-column: 1 / -1;
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.inspection-form .checkbox-group-subheading {
+  grid-column: 1 / -1;
+  margin-top: -0.4rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.inspection-form .checkbox-list > .checkbox-option {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.inspection-form .checkbox-group-label > input[type="checkbox"] {
+  grid-column: 1;
+}
+
+.inspection-form label.checkbox-group-label > label {
+  grid-column: 2;
 }
 
 .inspection-form label:has(> input[type="checkbox"]):has(> label),
@@ -122,33 +158,14 @@
   font-size: 0.9rem;
 }
 
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(1) { order: 1; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(1) { order: 2; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(2) { order: 3; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(2) { order: 4; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(3) { order: 5; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(3) { order: 6; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(4) { order: 7; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(4) { order: 8; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(5) { order: 9; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(5) { order: 10; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(6) { order: 11; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(6) { order: 12; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(7) { order: 13; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(7) { order: 14; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(8) { order: 15; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(8) { order: 16; }
-.inspection-form label:has(> input[type="checkbox"]) > label:nth-of-type(9) { order: 17; }
-.inspection-form label:has(> input[type="checkbox"]) > input[type="checkbox"]:nth-of-type(9) { order: 18; }
-
-.inspection-form label:has(> input[type="checkbox"]) > label:has(> input:not([type="checkbox"])) {
+.inspection-form label:has(> input[type="checkbox"]) > label:has(> input:not([type="checkbox"])):not([for="requiresMaintenance"]) {
   position: relative;
   display: block;
   width: fit-content;
   padding-bottom: 3.5rem;
 }
 
-.inspection-form label:has(> input[type="checkbox"]) > label:has(> input:not([type="checkbox"])) > input:not([type="checkbox"]) {
+.inspection-form label:has(> input[type="checkbox"]) > label:has(> input:not([type="checkbox"])):not([for="requiresMaintenance"]) > input:not([type="checkbox"]) {
   position: absolute;
   top: 1.4rem;
   left: 0;
@@ -156,8 +173,55 @@
   max-width: calc(100vw - 2rem);
 }
 
-.inspection-form label:has(> input#requiresMaintence) > label[for="requiresMaintence"] > input:not([type="checkbox"]) {
-  top: 3rem;
+.inspection-form .checkbox-group-label > label[for="requiresMaintenance"] {
+  position: static;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspection-form .checkbox-group-label > label[for="requiresMaintenance"] > input:not([type="checkbox"]) {
+  position: static;
+  display: block;
+  width: 16rem;
+  max-width: calc(100vw - 2rem);
+  margin-top: 0.5rem;
+}
+
+.inspection-form .checkbox-option {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+
+.inspection-form .checkbox-option > label {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  font-size: 0.9rem;
+}
+
+.inspection-form .checkbox-option > input[type="checkbox"] {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.inspection-form .checkbox-option-with-detail > input:not([type="checkbox"]) {
+  grid-column: 2;
+  grid-row: 2;
+  width: 16rem;
+  max-width: calc(100vw - 2rem);
+}
+
+.inspection-form .checkbox-group-label > label[for="requiresMaintenance"] {
+  padding-bottom: 5.5rem;
+}
+
+.inspection-form .checkbox-group-label > label[for="requiresMaintenance"] > input:not([type="checkbox"]) {
+  top: 4rem;
 }
 
 .inspection-form input[type="checkbox"] {

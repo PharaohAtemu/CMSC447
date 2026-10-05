@@ -42,60 +42,79 @@ app.add_middleware(
 
 
 class FormData(BaseModel):
-    dateOfInspection: str = ""
-    BMPName: str = ""
-    BMPNumber: int = 0
-    InspectionType: str = ""
-    BMPType: str = ""
-    ServiceDate: str = ""
-    siteAddress: str = ""
-    InspectorVerification: str = ""
-    InspectorCreds: str = ""
-    PhotoNum: int = 0
+    dateOfInspection: str = Field(..., min_length=1)
+    BMPName: str = Field(..., min_length=1)
+    BMPNumber: int = Field(..., ge=0)
+    InspectionType: str = Field(..., min_length=1)
+    BMPType: str = Field(..., min_length=1)
+    ServiceDate: str = Field(..., min_length=1)
+    siteAddress: str = Field(..., min_length=1)
+    InspectorVerification: str = Field(..., min_length=1)
+    InspectorCreds: str = Field(..., min_length=1)
+    PhotoNum: int = Field(..., ge=0)
     present: bool = False
 
-    # TODO: Confirm the representation for checkbox selections and verification.
-    drainageCheck: Any = None
+    drainageCheck: list[str] = Field(default_factory=list)
+    drainageCheckStockpiles: str = ""
+    drainageCheckOther: str = ""
     drainageComments: str = ""
-    drainageVerification: Any = None
+    drainageVerification: list[str] = Field(default_factory=list)
+    drainageVerificationDetails: str = ""
 
-    inletsPractices: Any = None
-    inletsCheck: Any = None
+    inletsPractices: list[str] = Field(default_factory=list)
+    inletsPracticesOther: str = ""
+    inletsCheck: list[str] = Field(default_factory=list)
     inletsComments: str = ""
     inletsVerification: str = ""
 
-    preTreatment: Any = None
-    preTreatmentCheck: Any = None
+    preTreatment: list[str] = Field(default_factory=list)
+    preTreatmentOther: str = ""
+    preTreatmentCheck: list[str] = Field(default_factory=list)
+    treatmentCheck: list[str] = Field(default_factory=list)
     preTreatmentComments: str = ""
     preTreatmentVerification: str = ""
 
-    surfaceArea: Any = None
-    surfaceAreaCheck: Any = None
+    surfaceArea: list[str] = Field(default_factory=list)
+    surfaceAreaOther: str = ""
+    surfaceAreaCheck: list[str] = Field(default_factory=list)
     surfaceAreaComments: str = ""
-    surfaceAreaVerification: Any = None
+    surfaceAreaVerification: list[str] = Field(default_factory=list)
+    surfaceAreaVerificationDetails1: str = ""
+    surfaceAreaVerificationDetails2: str = ""
 
-    soilMedia: Any = None
-    soilMediaCheck: Any = None
+    soilMedia: list[str] = Field(default_factory=list)
+    soilMediaOther: str = ""
+    soilMediaCheck: list[str] = Field(default_factory=list)
+    soilMediaCheckOther: str = ""
     soilMediaComments: str = ""
-    soilMediaVerification: Any = None
+    soilMediaVerification: list[str] = Field(default_factory=list)
+    soilMediaVerificationDetails: str = ""
 
-    sideSlopesCheck: Any = None
+    sideSlopesCheck: list[str] = Field(default_factory=list)
+    sideSlopesCheckOther: str = ""
     sideSlopesComments: str = ""
     sideSlopesVerification: str = ""
 
-    vegetation: Any = None
-    vegetationCheck: Any = None
+    vegetation: list[str] = Field(default_factory=list)
+    vegetationOther: str = ""
+    vegetationCheck: list[str] = Field(default_factory=list)
+    vegetationCoverage: str = ""
+    vegetationCheckOther: str = ""
     vegetationComments: str = ""
-    vegetationVerification: str = ""
+    vegetationVerification: list[str] = Field(default_factory=list)
+    vegetationVerificationDetails: str = ""
 
-    outlets: Any = None
-    outletsCheck: Any = None
+    outlets: list[str] = Field(default_factory=list)
+    outletsOther: str = ""
+    outletsCheck: list[str] = Field(default_factory=list)
+    outletsCheckOther: str = ""
     outletsComments: str = ""
     outletsVerification: str = ""
 
     other: str = ""
     issues: str = ""
-    verification: str = ""
+    verification: list[str] = Field(default_factory=list)
+    verificationDetails: str = ""
 
     site_name: str = ""
     parcel_id: str = ""
@@ -191,14 +210,243 @@ def fill_pdf(data: FormData) -> bytes:
 
     with pymupdf.open(str(PDF_TEMPLATE)) as document:
         page = document[0]
+        page2 = document[1]
+        page3 = document[2]
+
+        #first page text
         page.insert_text((135, 100), str(data.dateOfInspection), fontsize=12)
         page.insert_text((360, 100), str(data.BMPName), fontsize=12)
         page.insert_text((640, 100), str(data.BMPNumber or ""), fontsize=12)
+        page.insert_text((192,194), str(data.ServiceDate), fontsize=12)
+        page.insert_text((400, 192), str(data.siteAddress), fontsize=12)
+        page.insert_text((156, 232), str(data.InspectorVerification), fontsize=12)
+        page.insert_text((452, 232), str(data.InspectorCreds), fontsize=12)
+        page.insert_text((156, 266), str(data.PhotoNum or ""), fontsize=12)
+        page.insert_text((340, 318), str(data.drainageComments), fontsize=12)
+        page.insert_text((540, 354), str(data.drainageVerificationDetails), fontsize=12)
+        page.insert_text((340, 410), str(data.inletsComments), fontsize=12)
+        page.insert_text((540, 410), str(data.inletsVerification), fontsize=12)
+        
 
+        #second page text
+        page2.insert_text((340, 66), str(data.preTreatmentComments), fontsize=12)
+        page2.insert_text((340, 154), str(data.surfaceAreaComments), fontsize=12)
+        page2.insert_text((520, 200), str(data.surfaceAreaVerificationDetails1), fontsize=12)
+        page2.insert_text((570, 266), str(data.surfaceAreaVerificationDetails2), fontsize=12)
+        page2.insert_text((340, 292), str(data.soilMediaComments), fontsize=12)
+        page2.insert_text((520, 330), str(data.soilMediaVerificationDetails), fontsize=12)
+        page2.insert_text((340, 370), str(data.sideSlopesComments), fontsize=12)
+        page2.insert_text((340, 420), str(data.vegetationComments), fontsize=12)
+        page2.insert_text((512, 480), str(data.vegetationVerificationDetails), fontsize=12)
+
+        #third page text
+        page3.insert_text((340, 66), str(data.outletsComments), fontsize=12)
+        page3.insert_text((180, 158), str(data.other), fontsize=12)
+        page3.insert_text((180, 194), str(data.issues), fontsize=12)
+
+        #All of the checkboxes are here
+        #first page checkboxes
         if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
-            draw_checkbox(page, 152, 120)
+            draw_checkbox(page, 162, 120)
         elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
-            draw_checkbox(page, 400, 120)
+            draw_checkbox(page, 162, 190)
+
+        if data.BMPType == "Stormwater Retrofit":
+            draw_checkbox(page, 116, 156)
+        elif data.BMPType == "New LID Practice":
+            draw_checkbox(page, 260, 156)
+        elif data.BMPType == "Old Stormwater Practice":
+            draw_checkbox(page, 368, 156)
+        elif data.BMPType == "Homeowner BMP":
+            draw_checkbox(page, 524, 156)
+
+        if data.present == True:
+            draw_checkbox(page, 436, 254)
+        elif data.present == False:
+            draw_checkbox(page, 508, 254)
+
+        if "erosion" in data.drainageCheck:
+            draw_checkbox(page, 168, 306)
+        if "sediment" in data.drainageCheck:
+            draw_checkbox(page, 168, 320)
+        if "stockpiles" in data.drainageCheck:
+            stockpiles = page.search_for("Stockpiles")
+            if stockpiles:
+                draw_checkbox(page, 168, stockpiles[0].y0)
+                page.insert_text((270, stockpiles[0].y0+10), str(data.drainageCheckStockpiles), fontsize=12)
+        if "bare-soil" in data.drainageCheck:
+            draw_checkbox(page, 168, 346)
+        if "chemicals" in data.drainageCheck:
+            draw_checkbox(page, 168, 360)
+        if "other" in data.drainageCheck:
+            draw_checkbox(page, 168, 370)
+            page.insert_text((270, 384), str(data.drainageCheckOther), fontsize=12)
+
+        if "verification" in data.drainageVerification:
+            draw_checkbox(page, 510, 306)
+
+        if "pipes" in data.inletsPractices:
+            draw_checkbox(page, 36, 416)
+        if "curbcuts" in data.inletsPractices:
+            draw_checkbox(page, 36, 428)
+        if "sheetflow" in data.inletsPractices:
+            draw_checkbox(page, 36, 440)
+        if "other" in data.inletsPractices:
+            draw_checkbox(page, 36, 452)
+            page.insert_text((104, 462), str(data.inletsPracticesOther), fontsize=12)
+
+        if "obstruction" in data.inletsCheck:
+            draw_checkbox(page, 168, 402)
+        if "erosion" in data.inletsCheck:
+            draw_checkbox(page, 168, 416)
+        if "safetyissues" in data.inletsCheck:
+            draw_checkbox(page, 168, 430)
+        if "other" in data.inletsCheck:
+            draw_checkbox(page, 168, 442)
+
+        #second page checkboxes
+        if "Forebay" in data.preTreatment:
+            draw_checkbox(page2, 36, 64)
+        if "GrassFilterStrip" in data.preTreatment:
+            draw_checkbox(page2, 36, 80)
+        if "GrassChannel" in data.preTreatment:
+            draw_checkbox(page2, 36, 92)
+        if "StonePad" in data.preTreatment:
+            draw_checkbox(page2, 36, 104)
+        if "Other" in data.preTreatment:
+            draw_checkbox(page2, 36, 120)
+            page2.insert_text((104, 126), str(data.preTreatmentOther), fontsize=12)
+        if "none" in data.preTreatment:
+            draw_checkbox(page2, 36, 130)
+
+        if "sediment" in data.preTreatmentCheck:
+            draw_checkbox(page2, 168, 54)
+        if "erosion" in data.preTreatmentCheck:
+            draw_checkbox(page2, 168, 80)
+        if "water" in data.preTreatmentCheck:
+            draw_checkbox(page2, 168, 90)
+        if "flow" in data.preTreatmentCheck:
+            draw_checkbox(page2, 168, 106)
+        if "other" in data.preTreatmentCheck:
+            draw_checkbox(page2, 168, 118)
+
+        if "Vegetation" in data.surfaceArea:
+            draw_checkbox(page2, 36, 162)
+        if "Mulch" in data.surfaceArea:
+            draw_checkbox(page2, 36, 174)
+        if "Other" in data.surfaceArea:
+            draw_checkbox(page2, 36, 186)
+            page2.insert_text((104, 192), str(data.surfaceAreaOther), fontsize=12)
+
+        if "AppearsUndersized" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 148)
+        if "PondingDepthTooShallow" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 160)
+        if "PondingDepthTooDeep" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 174)
+        if "NotLevel:PondingNotEven" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 186)
+        if "SinkHoles" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 210)
+        if "SedimentCakedOnSurface" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 222)
+        if "standingWater" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 236)
+        if "trash" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 250)
+        if "Erosion" in data.surfaceAreaCheck:
+            draw_checkbox(page2, 168, 268)
+
+        if "surfaceArea" in data.surfaceAreaVerification:
+            draw_checkbox(page2, 512, 148)
+        if "pondDepth" in data.surfaceAreaVerification:
+            draw_checkbox(page2, 512, 230)
+
+        if "BioretentionOrRainGardenMix" in data.soilMedia:
+            draw_checkbox(page2, 36, 296)
+        if "Sand" in data.soilMedia:
+            draw_checkbox(page2, 36, 324)
+        if "other" in data.soilMedia:
+            draw_checkbox(page2, 36, 336)
+            page2.insert_text((104, 348), str(data.soilMediaOther), fontsize=12)
+
+        if "TooMuchClay" in data.soilMediaCheck:
+            draw_checkbox(page2, 168, 282)
+        if "TooShallow" in data.soilMediaCheck:
+            draw_checkbox(page2, 168, 310)
+        if "other" in data.soilMediaCheck:
+            draw_checkbox(page2, 168, 322)
+            page2.insert_text((270, 334), str(data.soilMediaCheckOther), fontsize=12)
+
+        if "soilMedia" in data.soilMediaVerification:
+            draw_checkbox(page2, 512, 282)
+
+        if "Erosion" in data.sideSlopesCheck:
+            draw_checkbox(page2, 168, 360)
+        if "Unstable" in data.sideSlopesCheck:
+            draw_checkbox(page2, 168, 374)
+        if "other" in data.sideSlopesCheck:
+            draw_checkbox(page2, 168, 386)
+            page2.insert_text((270, 394), str(data.sideSlopesCheckOther), fontsize=12)
+
+
+        if "Trees" in data.vegetation:
+            draw_checkbox(page2, 36, 418)
+        if "Shrubs" in data.vegetation:
+            draw_checkbox(page2, 36, 430)
+        if "Herbaceous" in data.vegetation:
+            draw_checkbox(page2, 36, 442)
+        if "Other" in data.vegetation:
+            draw_checkbox(page2, 36, 454)
+            page2.insert_text((104, 464), str(data.vegetationOther), fontsize=12)
+
+        if "CoveredWithVegetation" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 404)
+            page2.insert_text((270, 424), str(data.vegetationCoverage), fontsize=12)
+        if "ManyBareSpots" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 430)
+        if "Dead/diseased/unhealthyPlants" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 442)
+        if "Overgrown" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 468)
+        if "Invasives" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 480)
+        if "TooMuchMulch" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 496)
+        if "Other" in data.vegetationCheck:
+            draw_checkbox(page2, 168, 512)
+            page2.insert_text((272, 518), str(data.vegetationCheckOther), fontsize=12)
+
+        if "vegetation" in data.vegetationVerification:
+            draw_checkbox(page2, 512, 400)
+
+        #third page checkboxes
+        if "underdrain(s)" in data.outlets:
+            draw_checkbox(page3, 36, 80)
+        if "outletStructure" in data.outlets:
+            draw_checkbox(page3, 36, 96)
+        if "other" in data.outlets:
+            draw_checkbox(page3, 36, 120)
+
+        if "Obstruction/clogging" in data.outletsCheck:
+            draw_checkbox(page3, 168, 70)
+        if "byPassing" in data.outletsCheck:
+            draw_checkbox(page3, 168, 80)
+        if "erosion" in data.outletsCheck:
+            draw_checkbox(page3, 168, 108)
+        if "StructualProblem" in data.outletsCheck:
+            draw_checkbox(page3, 168, 118)
+        if "other" in data.outletsCheck:
+            draw_checkbox(page3, 168, 132)
+            page3.insert_text((220, 138), str(data.outletsCheckOther), fontsize=12)
+
+        if "functioningProperly" in data.verification:
+            draw_checkbox(page3, 184, 236)
+        elif "requiresMaintenance" in data.verification:
+            draw_checkbox(page3, 184, 264)
+            page3.insert_text((184, 300), str(data.verificationDetails), fontsize=12)
+        elif "downgrade" in data.verification:
+            draw_checkbox(page3, 184, 360)
 
         pdf_bytes = document.tobytes(garbage=0, deflate=False)
 
