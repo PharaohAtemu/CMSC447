@@ -7,7 +7,7 @@ import FeatureLayer from "@arcgis/core/layers/FeatureLayer.js";
 
 const ARCGIS_WEB_MAP_ID = "cee0d0547e5f41aaa7b1f855fc8dfc84";
 const ARCGIS_LAYER_URL =
-  "https://services1.arcgis.com/diQbEFavWah0WAHd/arcgis/rest/services/Layers/FeatureServer/6";
+  "https://services1.arcgis.com/diQbEFavWah0WAHd/arcgis/rest/services/BMP_Facilities_Master_List_2023_11_22___Working/FeatureServer";
 
 export default function ArcgisMapPicker({
   onLocationSelected,
@@ -24,7 +24,7 @@ export default function ArcgisMapPicker({
 
     const BMPlayer = new FeatureLayer({
       url: ARCGIS_LAYER_URL,
-      outFields: ["OBJECTID"],
+      outFields: ["Drainage_Area", "BMP_Name", "Facility_Type", "MS4__BMP_ID"],
       popupEnabled: true,
     });
 
@@ -83,14 +83,16 @@ export default function ArcgisMapPicker({
           const graphic = result.graphic;
           const attributes = graphic.attributes;
           const point = event.mapPoint;
-          const objectId = attributes.OBJECTID;
 
           if (!disposed && currentSequence === selectionSequence) {
             onLocationSelected({
-              object_id: objectId,
-              BMPNumber: objectId,
+              DrainageArea: attributes.Drainage_Area,
+              BMPNumber: attributes.MS4__BMP_ID,
+              FacilityName: attributes.BMP_Name,
+              FacilityType: attributes.Facility_Type,
               latitude: point.latitude,
               longitude: point.longitude,
+              object_id: attributes.OBJECTID,
             });
           }
         } catch (error) {

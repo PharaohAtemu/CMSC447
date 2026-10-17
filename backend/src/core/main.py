@@ -13,11 +13,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 import pymupdf
-
-from boxsdk import Client, OAuth2
-from boxsdk.exception import BoxAPIException
 
 
 load_dotenv()
@@ -44,7 +41,7 @@ app.add_middleware(
 class FormData(BaseModel):
     dateOfInspection: str = Field(..., min_length=1)
     BMPName: str = Field(..., min_length=1)
-    BMPNumber: int = Field(..., ge=0)
+    BMPNumber: Optional[str] = None
     InspectionType: str = Field(..., min_length=1)
     BMPType: str = Field(..., min_length=1)
     ServiceDate: str = Field(..., min_length=1)
@@ -215,7 +212,7 @@ def fill_pdf(data: FormData) -> bytes:
 
         #first page text
         page.insert_text((135, 100), str(data.dateOfInspection), fontsize=12)
-        page.insert_text((360, 100), str(data.BMPName), fontsize=12)
+        page.insert_text((360, 114), str(data.BMPName), fontsize=12)
         page.insert_text((640, 100), str(data.BMPNumber or ""), fontsize=12)
         page.insert_text((192,194), str(data.ServiceDate), fontsize=12)
         page.insert_text((400, 192), str(data.siteAddress), fontsize=12)
@@ -247,9 +244,9 @@ def fill_pdf(data: FormData) -> bytes:
         #All of the checkboxes are here
         #first page checkboxes
         if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
-            draw_checkbox(page, 162, 120)
+            draw_checkbox(page, 146, 120)
         elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
-            draw_checkbox(page, 162, 190)
+            draw_checkbox(page, 400, 120)
 
         if data.BMPType == "Stormwater Retrofit":
             draw_checkbox(page, 116, 156)
@@ -450,7 +447,6 @@ def fill_pdf(data: FormData) -> bytes:
 
         pdf_bytes = document.tobytes(garbage=0, deflate=False)
 
-    FILLED_PDF.write_bytes(pdf_bytes)
     return pdf_bytes
 
 

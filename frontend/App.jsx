@@ -17,6 +17,7 @@ const vegetatedBMPForm = {
   InspectorCreds: "",
   PhotoNum: "",
   present: false,
+  drainageArea: "",
 
   drainageCheck: [],
   drainageCheckStockpiles: "",
@@ -88,6 +89,8 @@ const vegetatedBMPForm = {
   object_id: null,
 };
 
+//these are all the mulit-choice checkboxes
+//for use of filling in pdf
 const checkboxArrayFields = [
   "drainageCheck",
   "drainageVerification",
@@ -170,6 +173,7 @@ export default function App() {
     field.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  //updates the pdf information based on input
   function updateField(event) {
     const { name, value, type, checked } = event.target;
 
@@ -196,6 +200,7 @@ export default function App() {
       [name]: value,
     }));
 
+    //this gets any errors with the pdf input
     setFieldErrors((current) => {
       if (!current[name]) {
         return current;
@@ -207,15 +212,16 @@ export default function App() {
     });
   }
 
+  //get information from selected spot on map
   const handleLocationSelected = useCallback((location) => {
     if (!location) {
       setForm((current) => ({
         ...current,
-        object_id: null,
+        BMPName: "",
         BMPNumber: "",
-        site_name: "",
-        parcel_id: "",
-        zoning: "",
+        FacilityName: "",
+        FacilityType: "",
+        drainageArea: "",
         latitude: null,
         longitude: null,
       }));
@@ -226,11 +232,26 @@ export default function App() {
     setForm((current) => ({
       ...current,
       ...location,
-      BMPNumber: location.BMPNumber ?? location.object_id ?? "",
+      BMPName: location.FacilityName ?? current.BMPName,
+      BMPNumber: location.BMPNumber == null ? "" : String(location.BMPNumber),
       siteAddress: location.siteAddress ?? location.site_address ?? current.siteAddress,
     }));
   }, []);
 
+  function prepareRequestData() {
+    const requestData = { ...form };
+    if (requestData.BMPNumber === "") {
+      requestData.BMPNumber = null;
+    }
+    for (const field of checkboxArrayFields) {
+      if (!Array.isArray(requestData[field])) {
+        requestData[field] = [];
+      }
+    }
+    return requestData;
+  }
+
+  //show the pdf will input information
   async function getPDFPreview(event) {
     event.preventDefault();
     setLoading(true);
@@ -238,12 +259,7 @@ export default function App() {
     setFieldErrors({});
 
     try {
-      const requestData = { ...form };
-      for (const field of checkboxArrayFields) {
-        if (!Array.isArray(requestData[field])) {
-          requestData[field] = [];
-        }
-      }
+      const requestData = prepareRequestData();
 
       const response = await fetch(`${API_URL}/fill-pdf`, {
         method: "POST",
@@ -290,7 +306,7 @@ export default function App() {
 
         return URL.createObjectURL(pdfBlob);
       });
-      setMessage("filled.pdf is ready for preview.");
+      setMessage(`filled.pdf is ready for preview.`);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -315,15 +331,19 @@ export default function App() {
         <h2>Selected ArcGIS information</h2>
 
         <p className="selection-item">
-          <strong>Site:</strong> {form.site_name || "None selected"}
+          <strong>BMP Number:</strong> {form.BMPNumber || "None selected"}
         </p>
 
         <p className="selection-item">
-          <strong>Parcel ID:</strong> {form.parcel_id || "None selected"}
+          <strong>Facility Name:</strong> {form.FacilityName || "None selected"}
         </p>
 
         <p className="selection-item">
-          <strong>Zoning:</strong> {form.zoning || "None selected"}
+          <strong>Drainage Area:</strong> {form.DrainageArea || "None selected"}
+        </p>
+
+        <p className = "selection-item">
+          <strong>Facility Type: </strong> {form.FacilityType || "None selected"}
         </p>
 
         <p className="selection-item">
@@ -331,10 +351,6 @@ export default function App() {
           {form.latitude !== null && form.longitude !== null
             ? `${form.latitude}, ${form.longitude}`
             : "None selected"}
-        </p>
-
-        <p className="selection-item">
-          <strong>Object ID:</strong> {form.object_id || "None selected"}
         </p>
       </section>
 
@@ -350,35 +366,6 @@ export default function App() {
             onChange={updateField}
             required
           />
-        </label>
-
-        <label>
-          Project/BMP Name
-          <input
-            type="text"
-            name="BMPName"
-            value={form.BMPName}
-            onChange={updateField}
-            required
-          />
-        </label>
-
-        <label>
-          BMP Number
-          <input
-            type="number"
-            name="BMPNumber"
-            value={form.BMPNumber}
-            onChange={updateField}
-            required
-            aria-invalid={Boolean(fieldErrors.BMPNumber)}
-            aria-describedby={fieldErrors.BMPNumber ? "BMPNumber-error" : undefined}
-          />
-          {fieldErrors.BMPNumber && (
-            <span id="BMPNumber-error" className="field-error">
-              {fieldErrors.BMPNumber}
-            </span>
-          )}
         </label>
 
         <label>
@@ -1132,7 +1119,7 @@ export default function App() {
             {loading ? "Generating..." : "Generate PDF Preview"}
           </button>
 
-          <button type="button" disabled={loading || !previewUrl}>
+          <button type="button" disabled>
             Submit to Box
           </button>
         </div>
