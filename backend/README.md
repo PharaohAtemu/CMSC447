@@ -7,7 +7,7 @@ FastAPI backend using async SQLAlchemy 2.0 (MySQL) and JWT-based authentication.
 - **FastAPI** — web framework
 - **SQLAlchemy 2.0 (async)** + **asyncmy** — ORM / MySQL driver
 - **Pydantic v2** / **pydantic-settings** — request validation & config
-- **passlib[bcrypt]** — password hashing (salting is automatic)
+- **bcrypt** — password hashing (salting is automatic)
 - **PyJWT** — access/refresh token issuance & verification
 
 ## Project layout
@@ -37,7 +37,7 @@ src/
 
 1. Install dependencies:
    ```
-   uv add fastapi uvicorn[standard] "sqlalchemy[asyncio]" asyncmy pydantic-settings passlib[bcrypt] pyjwt python-multipart email-validator
+   uv add fastapi uvicorn[standard] "sqlalchemy[asyncio]" asyncmy pydantic-settings bcrypt pyjwt python-multipart email-validator
    ```
 2. Copy `.env.example` to `.env` and fill in a real `DATABASE_URL` and a random `JWT_SECRET_KEY` (e.g. `openssl rand -hex 32`).
 3. Run the app:
