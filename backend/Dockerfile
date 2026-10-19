@@ -32,11 +32,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Then, use a final image without uv
 FROM python:3.14-slim-trixie
 
-# Copy the application from the builder
+# create app user
+RUN useradd --system --no-create-home app
+# Copy the application from the builder and change to app user
 COPY --from=builder --chown=app:app /app /app
 
 # Place executables in the environment at the front of the path
 ENV PATH="/app/.venv/bin:$PATH"
 
 # Run the FastAPI application by default
-CMD ["fastapi", "dev", "--host", "0.0.0.0", "./app/src/main.py"]
+CMD ["fastapi", "run", "--host", "0.0.0.0", "./app/src/main.py"]
