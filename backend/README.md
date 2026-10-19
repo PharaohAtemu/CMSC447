@@ -33,17 +33,24 @@ src/
     └── auth_service.py    # DB lookups, user creation, credential checks
 ```
 
-## Setup
-
-1. Install dependencies:
+## Setup (all of the following should be done in the backend folder)
+1. Install [uv](https://docs.astral.sh/uv/#installation)
+2. Create venv with uv:
+```
+   uv venv
+```
+3. Activate venv
+4. Install dependencies:
    ```
    uv add fastapi uvicorn[standard] "sqlalchemy[asyncio]" asyncmy pydantic-settings bcrypt pyjwt python-multipart email-validator
    ```
-2. Copy `.env.example` to `.env` and fill in a real `DATABASE_URL` and a random `JWT_SECRET_KEY` (e.g. `openssl rand -hex 32`).
-3. Run the app:
+5. Copy `.env.example` to `.env` and fill in a real `DATABASE_URL` and a random `JWT_SECRET_KEY` (e.g. `openssl rand -hex 32`).
+6. Run the app:
    ```
    uv run uvicorn src.main:app --reload
    ```
+   OR go to project root (../), copy `env.example` to `.env` and fill it out.
+   Then, run `docker compose up`
 4. Interactive docs: `http://localhost:8000/docs`
 
 ## Database
