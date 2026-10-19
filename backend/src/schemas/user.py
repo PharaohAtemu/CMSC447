@@ -5,7 +5,7 @@ client sends (plaintext password included, access_level absent on
 purpose); `UserRead` is what we send back (password hash never included).
 """
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from src.models.user import AccessLevel
 
@@ -18,10 +18,21 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     # min_length=8 is a floor, not a real policy -- consider adding a
     # strength check (e.g. zxcvbn) if this app has real users.
-    # max_length=72 matches bcrypt's hard limit: bytes beyond the 72nd are
-    # silently ignored, so a longer password wouldn't add any real security
-    # and could confuse a user who thinks the extra characters matter.
     password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def password_within_bcrypt_limit(cls, value: str) -> str:
+        """Reject passwords over bcrypt's 72-BYTE limit.
+
+        max_length above counts characters, but multi-byte UTF-8 characters
+        (emoji, accents) can push a short string past 72 bytes. The `bcrypt`
+        package raises ValueError in that case rather than truncating, so
+        we fail here with a clean 422 instead of a 500 later.
+        """
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 bytes when UTF-8 encoded")
+        return value
 
 
 class UserRead(UserBase):
