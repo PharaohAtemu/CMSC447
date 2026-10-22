@@ -3,13 +3,16 @@ Password hashing and JWT (access/refresh token) helpers.
 
 Password storage
 -----------------
-Passwords are hashed with bcrypt via passlib. bcrypt generates and embeds a
-unique random salt in every hash automatically, so "hashed + salted"
-storage needs no separate salt column -- the salt lives inside
-`hashed_password` itself. Never store or log a plaintext password.
+Passwords are hashed with the `bcrypt` package directly. `bcrypt.gensalt()`
+generates a unique random salt per password and `hashpw` embeds it in the
+resulting hash string, so "hashed + salted" storage needs no separate salt
+column -- the salt lives inside `hashed_password` itself. Never store or log
+a plaintext password.
 
-Note: bcrypt only uses the first 72 bytes of the input; `UserCreate` caps
-`password` at 72 characters accordingly (src/schemas/user.py).
+Note: bcrypt only handles the first 72 BYTES of input. Recent versions of
+the `bcrypt` package raise ValueError for longer input instead of silently
+truncating, so `UserCreate` rejects passwords over 72 UTF-8 bytes up front
+(src/schemas/user.py).
 
 Tokens
 ------
@@ -28,30 +31,37 @@ Usage
     payload = decode_token(token)  # raises jwt.InvalidTokenError if bad/expired
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 
+import bcrypt
 import jwt
-from passlib.context import CryptContext
 
 from src.core.config import settings
 
-# bcrypt is the only scheme we accept; deprecated="auto" lets passlib
-# transparently re-hash on verify if a newer scheme is ever added later.
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+def get_password_hash(password: str) -> str:
+    """Hash a plaintext password for storage. Salting is automatic.
+
+    bcrypt works on bytes, so we encode to UTF-8 going in and decode the
+    resulting hash back to a str so it can be stored in a VARCHAR column.
+    """
+    hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
+    return hashed.decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Check a plaintext password against a stored bcrypt hash.
 
-    Returns False (never raises) for a malformed/foreign hash, so callers
-    can treat this as a simple pass/fail check.
+    Returns False (never raises) for a malformed hash or an over-long
+    password, so callers can treat this as a simple pass/fail check.
+    `checkpw` performs a constant-time comparison internally.
     """
-    return pwd_context.verify(plain_password, hashed_password)
-
-
-def get_password_hash(password: str) -> str:
-    """Hash a plaintext password for storage. Salting is automatic."""
-    return pwd_context.hash(password)
+    try:
+        return bcrypt.checkpw(
+            plain_password.encode("utf-8"), hashed_password.encode("utf-8")
+        )
+    except ValueError:
+        return False
 
 
 def _create_token(subject: str, expires_delta: timedelta, token_type: str) -> str:
@@ -61,7 +71,7 @@ def _create_token(subject: str, expires_delta: timedelta, token_type: str) -> st
     user's UUID, not their username/email, so tokens stay valid even if
     those change later and don't leak a human-readable identifier.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": subject,
         "exp": now + expires_delta,
