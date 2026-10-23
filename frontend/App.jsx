@@ -9,6 +9,9 @@ const vegetatedBMPForm = {
   dateOfInspection: "",
   BMPName: "",
   BMPNumber: "",
+  SWMTrackingNumber: "",
+  MDESFNumber: "",
+  UMBCPRFNumber: "",
   InspectionType: "Verification 1st Inspection for Permit Cycle",
   BMPType: "Stormwater Retrofit",
   ServiceDate: "",
@@ -219,6 +222,9 @@ export default function App() {
         ...current,
         BMPName: "",
         BMPNumber: "",
+        SWMTrackingNumber: "",
+        MDESFNumber: "",
+        UMBCPRFNumber: "",
         FacilityName: "",
         FacilityType: "",
         drainageArea: "",
@@ -344,6 +350,18 @@ export default function App() {
 
         <p className = "selection-item">
           <strong>Facility Type: </strong> {form.FacilityType || "None selected"}
+        </p>
+
+        <p className="selection-item">
+          <strong>SWM Tracking Number:</strong> {form.SWMTrackingNumber || "None available"}
+        </p>
+
+        <p className="selection-item">
+          <strong>MDE SF Number:</strong> {form.MDESFNumber || "None available"}
+        </p>
+
+        <p className="selection-item">
+          <strong>UMBC PRF Number:</strong> {form.UMBCPRFNumber || "None available"}
         </p>
 
         <p className="selection-item">

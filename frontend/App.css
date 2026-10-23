@@ -65,6 +65,46 @@
   height: clamp(280px, 48vw, 500px);
 }
 
+.map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: white;
+}
+
+.offline-download-button {
+  min-height: 2.5rem;
+  border: 0;
+  border-radius: 0.35rem;
+  padding: 0.6rem 0.85rem;
+  color: white;
+  background: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.offline-download-button:hover:not(:disabled) {
+  background: var(--accent-dark);
+}
+
+.offline-download-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.map-status {
+  flex: 1 1 16rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
 .selection-panel,
 .inspection-form,
 .preview-panel {
