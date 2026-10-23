@@ -2,10 +2,10 @@
 Application entrypoint.
 
 Run locally with:
-    uvicorn src.main:app --reload
+    fastapi dev src/main.py        (or: uvicorn src.main:app --reload)
 
-See README.md for setup instructions and docs/API_GUIDE.md for the list
-of endpoints and how a frontend should call them.
+The schema is managed by Alembic, NOT by the app: run `alembic upgrade head`
+before starting (in Docker the one-shot `migrate` service does this).
 """
 
 from contextlib import asynccontextmanager
@@ -13,20 +13,17 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.api.auth import router as auth_router
-from src.db.base import Base
 from src.db.session import engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Create tables on startup; dispose the connection pool on shutdown.
+    """Dispose the DB connection pool on shutdown.
 
-    `create_all` is dev-only: it creates missing tables but never alters
-    existing ones. Once you have real data, switch to Alembic migrations
-    instead (see README.md).
+    Tables are no longer created here (`create_all` was removed): the app's
+    runtime MySQL account only has DML rights, and schema changes belong in
+    versioned migrations.
     """
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
     yield
     await engine.dispose()
 

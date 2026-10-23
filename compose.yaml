@@ -5,25 +5,57 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
+      # Owner/migration account. The image grants it ALL privileges on
+      # MYSQL_DATABASE; only the one-shot "migrate" service uses it.
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      # Runtime account used by the API. Created by db/init/01-create-app-user.sh
+      # with SELECT/INSERT/UPDATE/DELETE only (no DDL).
+      MYSQL_APP_USER: ${MYSQL_APP_USER}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD}
     volumes:
       - mysql_data:/var/lib/mysql
+      # Init scripts run only when mysql_data is empty (first start / after `down -v`).
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # No `ports:` on purpose -- the database is reachable only from other
+    # containers on this compose network.
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      # 127.0.0.1 forces TCP. While the image's temporary init server is
+      # running it has networking disabled, so this only passes once the REAL
+      # server (with init scripts finished) is up. `-h localhost` uses the
+      # socket and would report healthy too early.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 5s
       timeout: 5s
       retries: 20
 
-  api:
+  # One-shot: applies Alembic migrations as the owner account, then exits.
+  migrate:
     build: ./backend
-    restart: unless-stopped
+    image: backend:local
     env_file: ./backend/.env
     environment:
       DATABASE_URL: mysql+asyncmy://${MYSQL_USER}:${MYSQL_PASSWORD}@db:3306/${MYSQL_DATABASE}
+    working_dir: /app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    build: ./backend
+    image: backend:local
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      # Limited runtime account, NOT the owner/migration account.
+      DATABASE_URL: mysql+asyncmy://${MYSQL_APP_USER}:${MYSQL_APP_PASSWORD}@db:3306/${MYSQL_DATABASE}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
 

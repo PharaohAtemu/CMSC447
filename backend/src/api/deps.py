@@ -23,8 +23,8 @@ from src.db.session import get_db
 from src.models.user import AccessLevel, User
 from src.services.auth_service import get_user_by_id
 
-# `tokenUrl` only affects the auto-generated OpenAPI docs (Swagger's
-# "Authorize" button) -- it does not itself route or validate anything.
+# `tokenUrl` only affects the generated OpenAPI docs (Swagger's "Authorize"
+# button); it does not route or validate anything.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
@@ -34,10 +34,10 @@ async def get_current_user(
 ) -> User:
     """Resolve the authenticated user from a Bearer access token.
 
-    Raises 401 for: missing/malformed token, expired token, wrong token
-    type (e.g. a refresh token used here instead of an access token), or a
-    token whose subject no longer matches a real user (e.g. the account
-    was deleted after the token was issued).
+    Raises 401 for: missing/malformed/expired token, a token that isn't an
+    access token (e.g. a refresh token), or a subject that no longer maps to
+    an active user. The role is always read from the database row, never
+    from the token.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -45,17 +45,12 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = decode_token(token)
-        if payload.get("type") != "access":
-            raise credentials_exception
-        user_id: str | None = payload.get("sub")
-        if user_id is None:
-            raise credentials_exception
+        payload = decode_token(token, expected_type="access")
     except InvalidTokenError as exc:
         raise credentials_exception from exc
 
-    user = await get_user_by_id(db, user_id)
-    if user is None:
+    user = await get_user_by_id(db, payload["sub"])
+    if user is None or not user.is_active:
         raise credentials_exception
     return user
 
@@ -63,11 +58,10 @@ async def get_current_user(
 def require_access_level(minimum: AccessLevel):
     """Dependency factory that additionally gates a route by role.
 
-    Ordering follows AccessLevel's declaration order (NORMAL < GROUP_ADMIN
-    < SUPER_ADMIN) and this is a simple ">=" check. If you later need
-    per-resource permissions (e.g. "admin of group X, not group Y"),
-    replace this with a real permissions/membership table instead of
-    stretching this enum further.
+    Ordering follows AccessLevel's declaration order (NORMAL < GROUP_ADMIN <
+    SUPER_ADMIN) with a simple ">=" check. For per-resource rules (e.g.
+    "admin of group X only") use a dedicated policy instead of stretching
+    this enum.
     """
     order = list(AccessLevel)
 
