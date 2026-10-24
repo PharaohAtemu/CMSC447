@@ -81,15 +81,7 @@ const vegetatedBMPForm = {
   other: "",
   issues: "",
   verification: [],
-  verificationDetails: "",
-
-  site_name: "",
-  parcel_id: "",
-  zoning: "",
-  site_address: "",
-  latitude: null,
-  longitude: null,
-  object_id: null,
+  verificationDetails: ""
 };
 
 //these are all the mulit-choice checkboxes
@@ -228,8 +220,9 @@ export default function App() {
         FacilityName: "",
         FacilityType: "",
         drainageArea: "",
-        latitude: null,
-        longitude: null,
+        siteAddress: "",
+        latitude: "",
+        longitude: ""
       }));
 
       return;
@@ -240,7 +233,7 @@ export default function App() {
       ...location,
       BMPName: location.FacilityName ?? current.BMPName,
       BMPNumber: location.BMPNumber == null ? "" : String(location.BMPNumber),
-      siteAddress: location.siteAddress ?? location.site_address ?? current.siteAddress,
+      siteAddress: String(location.latitude +", "+location.longitude)
     }));
   }, []);
 
@@ -436,18 +429,6 @@ export default function App() {
             value={form.ServiceDate}
             onChange={updateField}
             required
-          />
-        </label>
-        
-
-        <label>
-          Site address
-          <input
-            name="siteAddress"
-            value={form.siteAddress}
-            onChange={updateField}
-            required
-            placeholder="Enter the site address"
           />
         </label>
 

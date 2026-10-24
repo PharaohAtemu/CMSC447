@@ -126,22 +126,9 @@ class FormData(BaseModel):
         le=180,
     )
 
-    # Optional authoritative ArcGIS feature ID.
-    object_id: Optional[int] = None
-
 
 def failed_inspection(data: FormData) -> bool:
     return bool(data.issues.strip())
-
-async def get_authoritative_arcgis_feature(
-    object_id: int,
-) -> dict:
-    """
-    Re-query ArcGIS using the selected feature's OBJECTID.
-
-    This prevents the browser from being the sole authority for
-    parcel/zoning/site attributes.
-    """
 
 def draw_checkbox(page: pymupdf.Page, x: float, y: float) -> None:
     """Draw a check mark whose upper-left position is x, y."""
