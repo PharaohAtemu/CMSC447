@@ -304,6 +304,10 @@ export default function App() {
         throw new Error(error.detail || "Unable to generate the PDF.");
       }
 
+      if (response.headers.get("X-Inspection-Failed") === "true") {
+        window.alert(`Inspection failed because: ${requestData.issues.trim()}`);
+      }
+
       const pdfBlob = await response.blob();
       setPreviewUrl((currentUrl) => {
         if (currentUrl) {
@@ -323,10 +327,20 @@ export default function App() {
   return (
     <main className="app-shell">
       <header className="page-header">
-        <p className="eyebrow">Stormwater site inspection</p>
-        <h1>Map-Based PDF Request</h1>
+        <h1>UMBC Stormwater Facility Inspection</h1>
 
-        <p className="page-intro">Select a feature on the map to populate the form.</p>
+        <p className="page-intro">Click "Save sites for offline use" while still connected 
+          to the internet for form autopopulation while offline. First,
+          select the site to inspect. Confirm information in "Selected ArcGIS information" box. Then,
+          fill out information in textboxes below. First page is all required. Hit the small "next" or "previous"
+          to continue inputting inspection data. Input fields shown are broken into sections,
+          required information, then drainage, then inlets to practices, etc. Once inspection is complete,
+          click "Generate PDF" to check inspection PDF. If data needs to be changed, update textbox,
+          then regenerate PDF. After confirming PDF is correct, click "Submit to Box" to send the PDF to the 
+          Facilities Management Box. If failed inspection has been flagged (by inputting text into the 
+          Issues to Refer to Higher Authority), then an email will be sent to work control when the "Submit to Box" 
+          button is hit.
+        </p>
       </header>
 
       <section className="map-panel" aria-label="Site map">

@@ -19,17 +19,77 @@ const SITE_IDENTIFIER_FIELDS = {
   MDESFNumber: ["mdesfnumber", "mdesfno", "mdesf"],
   UMBCPRFNumber: ["umbcprfnumber", "umbcprfno", "umbcprf"],
 };
+const SITE_IDENTIFIER_LABELS = {
+  SWMTrackingNumber: "SWM Tracking Number",
+  MDESFNumber: "MDE SF Number",
+  UMBCPRFNumber: "UMBC PRF Number",
+};
 
-function readSiteIdentifier(layer, attributes, aliases) {
-  for (const field of layer.fields) {
+function findIdentifierField(fields, aliases) {
+  return fields.find((field) => {
     const normalizedName = field.name.toLowerCase().replace(/[^a-z0-9]/g, "");
     const normalizedAlias = field.alias?.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (aliases.includes(normalizedName) || aliases.includes(normalizedAlias)) {
-      return attributes[field.name] ?? "";
-    }
+    return aliases.includes(normalizedName) || aliases.includes(normalizedAlias);
+  });
+}
+
+function readSiteIdentifier(layer, attributes, aliases) {
+  const field = findIdentifierField(layer.fields, aliases);
+  return field ? attributes[field.name] ?? "" : "";
+}
+
+function createSitePopupTemplate(fields) {
+  const fieldInfos = [
+    { fieldName: "MS4__BMP_ID", label: "BMP Number" },
+    { fieldName: "BMP_Name", label: "Facility Name" },
+    { fieldName: "Drainage_Area", label: "Drainage Area" },
+    { fieldName: "Facility_Type", label: "Facility Type" },
+  ]
+    .filter(({ fieldName }) => fields.some((field) => field.name === fieldName))
+    .concat(
+      Object.entries(SITE_IDENTIFIER_FIELDS).flatMap(([label, aliases]) => {
+        const field = findIdentifierField(fields, aliases);
+        return field
+          ? [{ fieldName: field.name, label: SITE_IDENTIFIER_LABELS[label] }]
+          : [];
+      })
+    );
+
+  return {
+    title: "{BMP_Name}",
+    content: [{ type: "fields", fieldInfos }],
+  };
+}
+
+function createOfflineRenderer(geometryType) {
+  if (geometryType.includes("polygon")) {
+    return {
+      type: "simple",
+      symbol: {
+        type: "simple-fill",
+        color: [20, 125, 117, 48],
+        outline: { color: [13, 93, 88, 220], width: 1.5 },
+      },
+    };
   }
 
-  return "";
+  if (geometryType.includes("polyline")) {
+    return {
+      type: "simple",
+      symbol: { type: "simple-line", color: [13, 93, 88, 220], width: 2 },
+    };
+  }
+
+  return {
+    type: "simple",
+    symbol: {
+      type: "simple-marker",
+      style: "circle",
+      size: 10,
+      color: [20, 125, 117, 230],
+      outline: { color: [255, 255, 255, 255], width: 1.5 },
+    },
+  };
 }
 
 function createOfflineLayer(snapshot) {
@@ -45,8 +105,9 @@ function createOfflineLayer(snapshot) {
     objectIdField: snapshot.metadata.objectIdField,
     geometryType: snapshot.metadata.geometryType,
     spatialReference: snapshot.metadata.spatialReference,
-    renderer: snapshot.metadata.renderer,
-    popupTemplate: snapshot.metadata.popupTemplate,
+    renderer: snapshot.metadata.renderer || createOfflineRenderer(snapshot.metadata.geometryType),
+    popupEnabled: true,
+    popupTemplate: createSitePopupTemplate(snapshot.metadata.fields),
     outFields: ["*"],
   });
 }
@@ -110,7 +171,7 @@ export default function ArcgisMapPicker({
       popupEnabled: true,
     });
 
-    const activateOfflineLayer = () => {
+    const activateOfflineLayer = async () => {
       const map = mapRef.current;
       const layer = offlineLayerRef.current;
       if (!map || !layer) {
@@ -118,9 +179,17 @@ export default function ArcgisMapPicker({
         return;
       }
 
-      if (!map.findLayerById(layer.id)) {
-        map.add(layer);
+      try {
+        if (!map.findLayerById(layer.id)) {
+          map.add(layer);
+        }
+        await layer.load();
+      } catch (error) {
+        console.error("Could not load saved ArcGIS sites:", error);
+        setMapStatus(`Saved sites could not be displayed: ${error.message}`);
+        return;
       }
+
       layer.visible = true;
       if (onlineLayerRef.current) {
         onlineLayerRef.current.visible = false;
@@ -141,6 +210,8 @@ export default function ArcgisMapPicker({
         if (disposed) {
           return;
         }
+        layer.popupEnabled = true;
+        layer.popupTemplate = createSitePopupTemplate(layer.fields);
         if (!map.findLayerById(layer.id)) {
           map.add(layer);
         }
@@ -155,7 +226,7 @@ export default function ArcgisMapPicker({
         }
       } catch (error) {
         if (error.name !== "AbortError") {
-          activateOfflineLayer();
+          void activateOfflineLayer();
           if (!offlineLayerRef.current) {
             setMapStatus("Could not load ArcGIS sites. Connect to download offline data.");
           }
@@ -168,7 +239,7 @@ export default function ArcgisMapPicker({
       if (navigator.onLine) {
         void activateOnlineLayer();
       } else {
-        activateOfflineLayer();
+        void activateOfflineLayer();
       }
     };
 
@@ -232,6 +303,10 @@ export default function ArcgisMapPicker({
           const attributes = result.graphic.attributes;
           const point = event.mapPoint;
           if (!disposed && currentSequence === selectionSequence) {
+            view.popup.open({
+              features: [result.graphic],
+              location: point,
+            });
             onLocationSelected({
               DrainageArea: attributes.Drainage_Area,
               BMPNumber: attributes.MS4__BMP_ID,
@@ -269,7 +344,7 @@ export default function ArcgisMapPicker({
       if (navigator.onLine) {
         await activateOnlineLayer();
       } else {
-        activateOfflineLayer();
+        await activateOfflineLayer();
       }
     };
 
@@ -304,6 +379,9 @@ export default function ArcgisMapPicker({
       const snapshot = await downloadSiteSnapshot(layer, (complete, total) => {
         setMapStatus(`Saving sites for offline use: ${complete.toLocaleString()} of ${total.toLocaleString()}.`);
       });
+      if (snapshot.features.length === 0) {
+        throw new Error("ArcGIS returned no sites, so offline data was not saved.");
+      }
       await writeOfflineSites(snapshot);
 
       const previousLayer = offlineLayerRef.current;
@@ -314,7 +392,7 @@ export default function ArcgisMapPicker({
       }
       offlineLayerRef.current = nextLayer;
       if (!navigator.onLine) {
-        activateSavedLayer(nextLayer, map, onlineLayerRef.current, setMapStatus);
+        await activateOfflineLayer();
       }
       setMapStatus(`Saved ${snapshot.features.length.toLocaleString()} sites for offline use.`);
     } catch (error) {
@@ -341,19 +419,4 @@ export default function ArcgisMapPicker({
       <div ref={mapElement} className="arcgis-map" />
     </div>
   );
-}
-
-function activateSavedLayer(layer, map, onlineLayer, setMapStatus) {
-  if (!map || !layer) {
-    setMapStatus("Offline site data is not saved on this device.");
-    return;
-  }
-  if (!map.findLayerById(layer.id)) {
-    map.add(layer);
-  }
-  layer.visible = true;
-  if (onlineLayer) {
-    onlineLayer.visible = false;
-  }
-  setMapStatus(`Offline: ${layer.source.length.toLocaleString()} saved sites available.`);
 }

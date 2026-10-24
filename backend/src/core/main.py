@@ -35,8 +35,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Inspection-Failed"],
 )
-
 
 class FormData(BaseModel):
     dateOfInspection: str = Field(..., min_length=1)
@@ -113,10 +113,6 @@ class FormData(BaseModel):
     verification: list[str] = Field(default_factory=list)
     verificationDetails: str = ""
 
-    site_name: str = ""
-    parcel_id: str = ""
-    zoning: str = ""
-    site_address: str = ""
 
     latitude: Optional[float] = Field(
         default=None,
@@ -133,6 +129,10 @@ class FormData(BaseModel):
     # Optional authoritative ArcGIS feature ID.
     object_id: Optional[int] = None
 
+
+def failed_inspection(data: FormData) -> bool:
+    return bool(data.issues.strip())
+
 async def get_authoritative_arcgis_feature(
     object_id: int,
 ) -> dict:
@@ -142,48 +142,6 @@ async def get_authoritative_arcgis_feature(
     This prevents the browser from being the sole authority for
     parcel/zoning/site attributes.
     """
-
-    if not ARCGIS_LAYER_URL:
-        raise HTTPException(
-            status_code=500,
-            detail="ARCGIS_LAYER_URL is not configured.",
-        )
-
-    params = {
-        "where": f"OBJECTID = {object_id}",
-        "outFields": (
-            "OBJECTID,SITE_NAME,PARCEL_ID,ZONING"
-        ),
-        "returnGeometry": "true",
-        "outSR": "4326",
-        "f": "json",
-        "token": os.environ.get("ARCGIS_API_KEY", ""),
-    }
-
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.get(
-            f"{ARCGIS_LAYER_URL}/query",
-            params=params,
-        )
-
-        response.raise_for_status()
-        result = response.json()
-
-    if "error" in result:
-        raise HTTPException(
-            status_code=502,
-            detail=f"ArcGIS query failed: {result['error']}",
-        )
-
-    features = result.get("features", [])
-
-    if not features:
-        raise HTTPException(
-            status_code=404,
-            detail="The selected ArcGIS feature was not found.",
-        )
-
-    return features[0]
 
 def draw_checkbox(page: pymupdf.Page, x: float, y: float) -> None:
     """Draw a check mark whose upper-left position is x, y."""
@@ -457,10 +415,14 @@ async def generate_filled_pdf(data: FormData) -> Response:
     except FileNotFoundError as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
+    headers = {"Content-Disposition": "inline; filename=filled.pdf"}
+    if failed_inspection(data):
+        headers["X-Inspection-Failed"] = "true"
+
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": "inline; filename=filled.pdf"},
+        headers=headers,
     )
 
 if __name__ == "__main__":
