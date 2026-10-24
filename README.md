@@ -6,9 +6,9 @@ of the inspection form with the fields filled in.
 
 ## Current Features
 
-- ArcGIS map selection (transit layer stand in rn) 
+- ArcGIS map selection 
 - Form broken down into sections.
-- FastAPI endpoint that accepts inspection data and returns a filled PDF (not all fields are completed yet).
+- FastAPI endpoint that accepts inspection data and returns a filled PDF.
 
 ## Run Locally
 
