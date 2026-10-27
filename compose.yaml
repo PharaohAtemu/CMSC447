@@ -28,6 +28,26 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  # app user service
+  db-setup:
+    image: mysql:8.4
+    restart: "no"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_APP_USER: ${MYSQL_APP_USER}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        mysql -h db -uroot -p"$$MYSQL_ROOT_PASSWORD" -e "
+        CREATE USER IF NOT EXISTS '$$MYSQL_APP_USER'@'%' IDENTIFIED BY '$$MYSQL_APP_PASSWORD';
+        ALTER USER '$$MYSQL_APP_USER'@'%' IDENTIFIED BY '$$MYSQL_APP_PASSWORD';
+        GRANT SELECT, INSERT, UPDATE, DELETE ON \`$$MYSQL_DATABASE\`.* TO '$$MYSQL_APP_USER'@'%';
+        FLUSH PRIVILEGES;"
+    depends_on:
+      db:
+        condition: service_healthy
 
   # One-shot: applies Alembic migrations as the owner account, then exits.
   migrate:
@@ -55,6 +75,8 @@ services:
       db:
         condition: service_healthy
       migrate:
+        condition: service_completed_successfully
+      db-setup:
         condition: service_completed_successfully
     ports:
       - "8000:8000"
