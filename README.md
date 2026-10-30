@@ -40,3 +40,8 @@ uvicorn main:app --reload
 If PowerShell blocks virtual-environment activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that terminal and activate it again.
 
 The frontend uses `http://localhost:8000` for the API. The backend expects the PDF template at `pdfs/vegetated_BMP.pdf` in this project directory. See [backend/README.md](backend/README.md) for backend details.
+
+
+Box button can be clicked but box connection is not integrated yet.
+Added a lot of the backend files for log in, but have not integrated them
+into the main program. Frontend log-in is just for show at the moment. 

@@ -6,6 +6,8 @@ import uvicorn
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+from boxsdk import Client, JWTAuth
+from boxsdk.exception import BoxAPIException
 
 
 import httpx
@@ -19,6 +21,7 @@ import pymupdf
 
 load_dotenv()
 
+BOX_FOLDER_ID = os.getenv("BOX_FOLDER_ID", "")
 PDF_TEMPLATE = Path(__file__).resolve().parents[3] / "pdfs" / "vegetated_BMP.pdf"
 FILLED_PDF = PDF_TEMPLATE.with_name("filled.pdf")
 ARCGIS_LAYER_URL = os.getenv("ARCGIS_LAYER_URL", "")
@@ -395,6 +398,81 @@ def fill_pdf(data: FormData) -> bytes:
     return pdf_bytes
 
 
+def get_box_client() -> Client:
+    missing = [
+        name
+        for name in [
+            "BOX_CLIENT_ID",
+            "BOX_CLIENT_SECRET",
+            "BOX_ENTERPRISE_ID",
+            "BOX_PUBLIC_KEY_ID",
+            "BOX_PRIVATE_KEY_PASSPHRASE",
+            "BOX_PRIVATE_KEY",
+        ]
+        if not os.getenv(name)
+    ]
+
+    if missing:
+        raise RuntimeError(
+            "Missing Box configuration: " + ", ".join(missing)
+        )
+
+    private_key = os.environ["BOX_PRIVATE_KEY"].replace("\\n", "\n")
+    auth = JWTAuth(
+        client_id=os.environ["BOX_CLIENT_ID"],
+        client_secret=os.environ["BOX_CLIENT_SECRET"],
+        enterprise_id=os.environ["BOX_ENTERPRISE_ID"],
+        jwt_key_id=os.environ["BOX_PUBLIC_KEY_ID"],
+        rsa_private_key_data=private_key,
+        rsa_private_key_passphrase=os.environ[
+            "BOX_PRIVATE_KEY_PASSPHRASE"
+        ],
+    )
+
+    return Client(auth)
+
+
+def upload_to_box(
+    pdf_bytes: bytes,
+    filename: str,
+) -> dict:
+    """
+    Upload the generated PDF to the configured Box folder.
+    """
+
+    if not BOX_FOLDER_ID:
+        raise RuntimeError("BOX_FOLDER_ID is not configured.")
+
+    try:
+        client = get_box_client()
+        folder = client.folder(BOX_FOLDER_ID)
+
+        uploaded_file = folder.upload_stream(
+            io.BytesIO(pdf_bytes),
+            filename,
+        )
+
+        return {
+            "id": uploaded_file.id,
+            "name": uploaded_file.name,
+        }
+
+    except BoxAPIException as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Box upload failed: {exc}",
+        )
+
+
+def make_pdf_filename(data: FormData) -> str:
+    def safe_filename_part(value: str, fallback: str) -> str:
+        return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("._-") or fallback
+
+    bmp_id = safe_filename_part(data.BMPNumber or "", "unknown-bmp")
+    inspection_date = safe_filename_part(data.dateOfInspection, "unknown-date")
+    return f"{bmp_id}_{inspection_date}.pdf"
+
+
 @app.post("/fill-pdf", response_class=Response)
 async def generate_filled_pdf(data: FormData) -> Response:
     try:
@@ -402,7 +480,8 @@ async def generate_filled_pdf(data: FormData) -> Response:
     except FileNotFoundError as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
-    headers = {"Content-Disposition": "inline; filename=filled.pdf"}
+    filename = make_pdf_filename(data)
+    headers = {"Content-Disposition": f'inline; filename="{filename}"'}
     if failed_inspection(data):
         headers["X-Inspection-Failed"] = "true"
 
@@ -411,6 +490,21 @@ async def generate_filled_pdf(data: FormData) -> Response:
         media_type="application/pdf",
         headers=headers,
     )
+
+
+@app.post("/submit-to-box")
+async def submit_to_box(data: FormData) -> dict[str, str]:
+    try:
+        pdf_bytes = fill_pdf(data)
+        uploaded_file = upload_to_box(pdf_bytes, make_pdf_filename(data))
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+
+    return uploaded_file
+
+
 
 if __name__ == "__main__":
     import uvicorn

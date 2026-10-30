@@ -1,8 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ArcgisMapPicker from "./components/ArcGISMapPicker.jsx";
 import "./App.css";
+import logo from './components/UMBClogo.png'
 
 const API_URL = "http://localhost:8000";
+const inspectionDate = new Date().toLocaleDateString();
+
+function getPdfFilename(data) {
+  const safePart = (value, fallback) =>
+    String(value || "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^[-._]+|[-._]+$/g, "") || fallback;
+
+  return `${safePart(data.BMPNumber, "unknown-bmp")}_${safePart(
+    data.dateOfInspection,
+    "unknown-date"
+  )}.pdf`;
+}
+
 
 //for the vegetated form
 const vegetatedBMPForm = {
@@ -109,17 +124,93 @@ const checkboxArrayFields = [
   "verification",
 ];
 
+function LoginScreen({ onLogin }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    setPassword("");
+    onLogin(username.trim());
+  }
+
+  return (
+    <main className="login-shell">
+      <div className="login-layout">
+        <section className="login-brand-panel">
+          <div className="login-logo-wrap">
+            <img src={logo} alt="UMBC" />
+          </div>
+          <p className="login-kicker">Facilities Management</p>
+          <h1>Stormwater<br />Site Inspection</h1>
+          <div className="login-rule" />
+          <p className="login-brand-caption">Inspection workspace</p>
+        </section>
+
+        <section className="login-form-panel" aria-labelledby="login-title">
+          <p className="login-kicker">Welcome</p>
+          <h2 id="login-title">Sign in</h2>
+          <p className="login-description">Enter your account details to continue.</p>
+
+          <form className="login-form" onSubmit={handleSubmit}>
+            <label htmlFor="login-username">Username</label>
+            <input
+              id="login-username"
+              name="username"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              required
+            />
+
+            <label htmlFor="login-password">Password</label>
+            <div className="password-control">
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
+
+            <button type="submit" className="login-submit">Sign in</button>
+          </form>
+
+          <p className="login-prototype-note">
+            Frontend prototype: credentials are not verified or sent anywhere.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 export default function App() {
+  const [signedInUsername, setSignedInUsername] = useState("");
   const [form, setForm] = useState(vegetatedBMPForm);
   const [activeStep, setActiveStep] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [pdfFilename, setPdfFilename] = useState("");
   const [loading, setLoading] = useState(false);
+  const [boxSubmitting, setBoxSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const formRef = useRef(null);
   const pendingFocusField = useRef("");
   const stepCount = 10;
-
   useEffect(() => {
     const fieldName = pendingFocusField.current;
     if (!fieldName || !formRef.current) {
@@ -222,7 +313,8 @@ export default function App() {
         drainageArea: "",
         siteAddress: "",
         latitude: "",
-        longitude: ""
+        longitude: "",
+        dateOfInspection: ""
       }));
 
       return;
@@ -233,7 +325,8 @@ export default function App() {
       ...location,
       BMPName: location.FacilityName ?? current.BMPName,
       BMPNumber: location.BMPNumber == null ? "" : String(location.BMPNumber),
-      siteAddress: String(location.latitude +", "+location.longitude)
+      siteAddress: String(location.latitude +", "+location.longitude),
+      dateOfInspection: inspectionDate,
     }));
   }, []);
 
@@ -298,10 +391,12 @@ export default function App() {
       }
 
       if (response.headers.get("X-Inspection-Failed") === "true") {
-        window.alert(`Inspection failed because: ${requestData.issues.trim()}`);
+        window.alert(`Site ${requestData.BMPNumber} requires maintenance to the ${requestData.issues.trim()}. 
+        This site was inspected on ${inspectionDate}.`);
       }
 
       const pdfBlob = await response.blob();
+      const filename = getPdfFilename(requestData);
       setPreviewUrl((currentUrl) => {
         if (currentUrl) {
           URL.revokeObjectURL(currentUrl);
@@ -309,7 +404,8 @@ export default function App() {
 
         return URL.createObjectURL(pdfBlob);
       });
-      setMessage(`filled.pdf is ready for preview.`);
+      setPdfFilename(filename);
+      setMessage(`${filename} is ready for preview.`);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -317,31 +413,59 @@ export default function App() {
     }
   }
 
+  async function submitToBox() {
+    setBoxSubmitting(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/submit-to-box`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(prepareRequestData()),
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.detail || "Unable to upload the PDF to Box.");
+      }
+
+      setMessage(`${result.name} uploaded to Box.`);
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBoxSubmitting(false);
+    }
+  }
+
+  if (!signedInUsername) {
+    return <LoginScreen onLogin={setSignedInUsername} />;
+  }
+
   return (
     <main className="app-shell">
       <header className="page-header">
-        <h1>UMBC Stormwater Facility Inspection</h1>
+        <img src = {logo} alt = "UMBC logo" width = {300}/>
+        <h1>Stormwater Facility Inspection</h1>
 
-        <p className="page-intro">Click "Save sites for offline use" while still connected 
-          to the internet for form autopopulation while offline. First,
-          select the site to inspect. Confirm information in "Selected ArcGIS information" box. Then,
-          fill out information in textboxes below. First page is all required. Hit the small "next" or "previous"
-          to continue inputting inspection data. Input fields shown are broken into sections,
-          required information, then drainage, then inlets to practices, etc. Once inspection is complete,
-          click "Generate PDF" to check inspection PDF. If data needs to be changed, update textbox,
-          then regenerate PDF. After confirming PDF is correct, click "Submit to Box" to send the PDF to the 
-          Facilities Management Box. If failed inspection has been flagged (by inputting text into the 
-          Issues to Refer to Higher Authority), then an email will be sent to work control when the "Submit to Box" 
-          button is hit.
-        </p>
+        <h2>1. Select Site</h2>
       </header>
 
-      <section className="map-panel" aria-label="Site map">
-        <ArcgisMapPicker onLocationSelected={handleLocationSelected} />
-      </section>
+      <div className="session-bar">
+        <span>Signed in as <strong>{signedInUsername}</strong></span>
+        <button type="button" onClick={() => setSignedInUsername("")}>
+          Sign out
+        </button>
+      </div>
 
-      <section className="selection-panel">
-        <h2>Selected ArcGIS information</h2>
+      <div className="site-overview">
+        <section className="map-panel" aria-label="Site map">
+          <ArcgisMapPicker onLocationSelected={handleLocationSelected} />
+        </section>
+
+        <section className="selection-panel">
+          <h2>Selected ArcGIS information</h2>
 
         <p className="selection-item">
           <strong>BMP Number:</strong> {form.BMPNumber || "None selected"}
@@ -377,21 +501,14 @@ export default function App() {
             ? `${form.latitude}, ${form.longitude}`
             : "None selected"}
         </p>
-      </section>
+        </section>
+      </div>
 
+      <h2>2. Complete Inspection</h2>     
 
             {/* Form begins here*/}
       <form ref={formRef} className="inspection-form" onSubmit={getPDFPreview}>
         <div className={`step ${activeStep === 0 ? "active" : ""}`}>
-          <label>
-          Date of Inspection
-          <input
-            name="dateOfInspection"
-            value={form.dateOfInspection}
-            onChange={updateField}
-            required
-          />
-        </label>
 
         <label>
             Type of Inspection
@@ -1127,13 +1244,15 @@ export default function App() {
             </button>
         </div>
 
+          <h2>3. Check PDF, Download, or Submit to Box</h2>
+
         <div className="form-actions">
           <button type="submit" disabled={loading}>
             {loading ? "Generating..." : "Generate PDF Preview"}
           </button>
 
-          <button type="button" disabled>
-            Submit to Box
+          <button type="button" onClick={submitToBox} disabled={loading || boxSubmitting}>
+            {boxSubmitting ? "Uploading..." : "Submit to Box"}
           </button>
         </div>
       </form>
@@ -1156,7 +1275,12 @@ export default function App() {
 
       {previewUrl && (
         <section className="preview-panel">
-          <h2>PDF Preview</h2>
+          <div className="preview-heading">
+            <h2>PDF Preview</h2>
+            <a className="pdf-download-button" href={previewUrl} download={pdfFilename}>
+              Download {pdfFilename}
+            </a>
+          </div>
 
           <iframe
             title="Filled PDF preview"
