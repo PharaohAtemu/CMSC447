@@ -203,6 +203,17 @@
   background: var(--accent);
 }
 
+.login-submit:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.login-error {
+  margin: 0.5rem 0 0;
+  color: #a12622;
+  font-size: 0.9rem;
+}
+
 .login-prototype-note {
   margin: 1.5rem 0 0;
   padding-top: 1rem;
@@ -252,9 +263,41 @@
   line-height: 1.05;
 }
 
-.page-intro {
-  margin-top: 0.75rem;
-  color: var(--ink);
+.section-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+
+.section-nav a {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.35rem;
+  padding: 0.75rem 1rem;
+  color: white;
+  background: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.section-nav a:hover {
+  background: var(--accent-dark);
+}
+
+.section-nav a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+#select-site,
+#complete-inspection,
+#check-pdf {
+  scroll-margin-top: 1.5rem;
 }
 
 .site-overview {

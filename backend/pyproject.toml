@@ -1,0 +1,37 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Backend dependencies"
+readme = "README.md"
+authors = [
+    { name = "Tepoys", email = "137014852+Tepoys@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "asyncmy>=0.2.15",
+    "bcrypt>=5.0.0",
+    "boxsdk",
+    "cryptography>=50.0.2",
+    "email-validator>=2.3.0",
+    "fastapi>=0.148.0",
+    "fastapi-cli>=0.0.32",
+    "httpx",
+    "pydantic-settings>=2.15.0",
+    "pyjwt>=2.14.0",
+    "pymupdf",
+    "python-dotenv",
+    "python-multipart>=0.0.32",
+    "sqlalchemy[asyncio]>=2.0.54",
+    "uvicorn[standard]>=0.53.0",
+]
+
+[project.scripts]
+backend = "backend:main"
+
+[dependency-groups]
+dev = [
+    "black>=26.5.1",
+    "pyright>=1.1.414",
+    "pytest>=9.1.1",
+    "ruff>=0.16.8",
+]

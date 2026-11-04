@@ -1,0 +1,57 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-stormwater_root_dev_password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-stormwater}
+      MYSQL_USER: ${MYSQL_USER:-stormwater}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-stormwater_dev_password}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-stormwater_root_dev_password}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: stormwater-site-inspection-api
+    build: ./backend
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql+asyncmy://${MYSQL_USER:-stormwater}:${MYSQL_PASSWORD:-stormwater_dev_password}@db:3306/${MYSQL_DATABASE:-stormwater}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-only-change-before-deploy}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      BOX_FOLDER_ID: ${BOX_FOLDER_ID:-}
+      BOX_CLIENT_ID: ${BOX_CLIENT_ID:-}
+      BOX_CLIENT_SECRET: ${BOX_CLIENT_SECRET:-}
+      BOX_ENTERPRISE_ID: ${BOX_ENTERPRISE_ID:-}
+      BOX_PUBLIC_KEY_ID: ${BOX_PUBLIC_KEY_ID:-}
+      BOX_PRIVATE_KEY_PASSPHRASE: ${BOX_PRIVATE_KEY_PASSPHRASE:-}
+      BOX_PRIVATE_KEY: ${BOX_PRIVATE_KEY:-}
+      ARCGIS_LAYER_URL: ${ARCGIS_LAYER_URL:-}
+      ARCGIS_API_KEY: ${ARCGIS_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./pdfs:/pdfs:ro
+
+  frontend:
+    image: stormwater-site-inspection-frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    pull_policy: build
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+
+volumes:
+  mysql_data:

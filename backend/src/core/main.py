@@ -6,17 +6,23 @@ import uvicorn
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
-from boxsdk import Client, JWTAuth
-from boxsdk.exception import BoxAPIException
+#from boxsdk import Client, JWTAuth
+#from boxsdk.exception import BoxAPIException
 
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 import pymupdf
+
+from src.api.auth import router as auth_router
+from src.api.deps import get_current_user
+from src.db.base import Base
+from src.db.session import engine
+from src.models.user import User
 
 
 load_dotenv()
@@ -40,6 +46,15 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Inspection-Failed"],
 )
+
+app.include_router(auth_router)
+
+
+@app.on_event("startup")
+async def create_auth_tables() -> None:
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
 
 class FormData(BaseModel):
     dateOfInspection: str = Field(..., min_length=1)
@@ -398,7 +413,7 @@ def fill_pdf(data: FormData) -> bytes:
     return pdf_bytes
 
 
-def get_box_client() -> Client:
+#def get_box_client() -> Client:
     missing = [
         name
         for name in [
@@ -432,10 +447,10 @@ def get_box_client() -> Client:
     return Client(auth)
 
 
-def upload_to_box(
-    pdf_bytes: bytes,
-    filename: str,
-) -> dict:
+#def upload_to_box(
+ #   pdf_bytes: bytes,
+#    filename: str,
+#) -> dict:
     """
     Upload the generated PDF to the configured Box folder.
     """
@@ -474,7 +489,9 @@ def make_pdf_filename(data: FormData) -> str:
 
 
 @app.post("/fill-pdf", response_class=Response)
-async def generate_filled_pdf(data: FormData) -> Response:
+async def generate_filled_pdf(
+    data: FormData, authenticated_user: User = Depends(get_current_user)
+) -> Response:
     try:
         pdf_bytes = fill_pdf(data)
     except FileNotFoundError as error:
@@ -492,8 +509,10 @@ async def generate_filled_pdf(data: FormData) -> Response:
     )
 
 
-@app.post("/submit-to-box")
-async def submit_to_box(data: FormData) -> dict[str, str]:
+#@app.post("/submit-to-box")
+#async def submit_to_box(
+#    data: FormData, authenticated_user: User = Depends(get_current_user)
+#) -> dict[str, str]:
     try:
         pdf_bytes = fill_pdf(data)
         uploaded_file = upload_to_box(pdf_bytes, make_pdf_filename(data))
@@ -502,7 +521,7 @@ async def submit_to_box(data: FormData) -> dict[str, str]:
     except RuntimeError as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
-    return uploaded_file
+#    return uploaded_file
 
 
 

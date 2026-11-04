@@ -4,7 +4,16 @@ import "./App.css";
 import logo from './components/UMBClogo.png'
 
 const API_URL = "http://localhost:8000";
+const AUTH_SESSION_KEY = "stormwater-auth-session";
 const inspectionDate = new Date().toLocaleDateString();
+
+function readAuthSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
 
 function getPdfFilename(data) {
   const safePart = (value, fallback) =>
@@ -128,11 +137,37 @@ function LoginScreen({ onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    setPassword("");
-    onLogin(username.trim());
+    setError("");
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ username: username.trim(), password }),
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.detail || "Unable to sign in.");
+      }
+
+      setPassword("");
+      onLogin({ username: username.trim(), ...result });
+    } catch (requestError) {
+      setError(
+        requestError instanceof TypeError
+          ? "Unable to reach the sign-in service. Check that the backend is running."
+          : requestError.message
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -186,11 +221,14 @@ function LoginScreen({ onLogin }) {
               </button>
             </div>
 
-            <button type="submit" className="login-submit">Sign in</button>
+            {error && <p className="login-error" role="alert">{error}</p>}
+            <button type="submit" className="login-submit" disabled={submitting}>
+              {submitting ? "Signing in..." : "Sign in"}
+            </button>
           </form>
 
           <p className="login-prototype-note">
-            Frontend prototype: credentials are not verified or sent anywhere.
+            Sign in with your registered account credentials.
           </p>
         </section>
       </div>
@@ -199,7 +237,7 @@ function LoginScreen({ onLogin }) {
 }
 
 export default function App() {
-  const [signedInUsername, setSignedInUsername] = useState("");
+  const [authSession, setAuthSession] = useState(readAuthSession);
   const [form, setForm] = useState(vegetatedBMPForm);
   const [activeStep, setActiveStep] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -211,6 +249,50 @@ export default function App() {
   const formRef = useRef(null);
   const pendingFocusField = useRef("");
   const stepCount = 10;
+
+  function signOut() {
+    sessionStorage.removeItem(AUTH_SESSION_KEY);
+    setAuthSession(null);
+  }
+
+  function completeLogin(session) {
+    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    setAuthSession(session);
+  }
+
+  async function authenticatedFetch(path, options) {
+    const sendRequest = (accessToken) =>
+      fetch(`${API_URL}${path}`, {
+        ...options,
+        headers: {
+          ...options.headers,
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+    let response = await sendRequest(authSession.access_token);
+    if (response.status !== 401) {
+      return response;
+    }
+
+    const refreshResponse = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: authSession.refresh_token }),
+    });
+    const refreshedTokens = await refreshResponse.json().catch(() => ({}));
+    if (!refreshResponse.ok) {
+      signOut();
+      throw new Error("Your session expired. Please sign in again.");
+    }
+
+    const refreshedSession = { ...authSession, ...refreshedTokens };
+    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(refreshedSession));
+    setAuthSession(refreshedSession);
+    response = await sendRequest(refreshedSession.access_token);
+    return response;
+  }
+
   useEffect(() => {
     const fieldName = pendingFocusField.current;
     if (!fieldName || !formRef.current) {
@@ -353,7 +435,7 @@ export default function App() {
     try {
       const requestData = prepareRequestData();
 
-      const response = await fetch(`${API_URL}/fill-pdf`, {
+      const response = await authenticatedFetch("/fill-pdf", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -418,7 +500,7 @@ export default function App() {
     setMessage("");
 
     try {
-      const response = await fetch(`${API_URL}/submit-to-box`, {
+      const response = await authenticatedFetch("/submit-to-box", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -439,22 +521,28 @@ export default function App() {
     }
   }
 
-  if (!signedInUsername) {
-    return <LoginScreen onLogin={setSignedInUsername} />;
+  if (!authSession?.access_token) {
+    return <LoginScreen onLogin={completeLogin} />;
   }
 
   return (
     <main className="app-shell">
-      <header className="page-header">
+      <header id="page-header" className="page-header" aria-label="page-header">
         <img src = {logo} alt = "UMBC logo" width = {300}/>
         <h1>Stormwater Facility Inspection</h1>
 
-        <h2>1. Select Site</h2>
+        <nav className="section-nav" aria-label="Inspection sections">
+          <a href="#select-site">1. Select Site</a>
+          <a href="#complete-inspection">2. Complete Inspection</a>
+          <a href="#check-pdf">3. Check PDF, Download, or Submit to Box</a>
+        </nav>
+
+        <h2 id="select-site">1. Select Site</h2>
       </header>
 
       <div className="session-bar">
-        <span>Signed in as <strong>{signedInUsername}</strong></span>
-        <button type="button" onClick={() => setSignedInUsername("")}>
+        <span>Signed in as <strong>{authSession.username}</strong></span>
+        <button type="button" onClick={signOut}>
           Sign out
         </button>
       </div>
@@ -504,7 +592,7 @@ export default function App() {
         </section>
       </div>
 
-      <h2>2. Complete Inspection</h2>     
+      <h2 id="complete-inspection">2. Complete Inspection</h2>     
 
             {/* Form begins here*/}
       <form ref={formRef} className="inspection-form" onSubmit={getPDFPreview}>
@@ -1244,7 +1332,7 @@ export default function App() {
             </button>
         </div>
 
-          <h2>3. Check PDF, Download, or Submit to Box</h2>
+          <h2 id="check-pdf">3. Check PDF, Download, or Submit to Box</h2>
 
         <div className="form-actions">
           <button type="submit" disabled={loading}>
@@ -1289,6 +1377,10 @@ export default function App() {
           />
         </section>
       )}
+
+      <nav className="section-nav" aria-label="Inspection sections">
+          <a href="#page-header">Return to top</a>
+        </nav>
     </main>
   );
 }

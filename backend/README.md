@@ -7,15 +7,16 @@ This service accepts inspection form JSON and returns a filled PDF. Run it on th
 Install the packages imported by `src/core/main.py`:
 
 ```sh
-python -m pip install "fastapi[standard]" httpx python-dotenv "pydantic[email]" pymupdf boxsdk
+python -m pip install "fastapi[standard]" httpx python-dotenv "pydantic[email]" pydantic-settings "sqlalchemy[asyncio]" asyncmy bcrypt pyjwt python-multipart pymupdf boxsdk
 ```
 
-From this directory, start the API module:
+From the `backend` directory, configure `DATABASE_URL` and `JWT_SECRET_KEY` in `.env`, then start the API module:
 
 ```sh
-cd src/core
-uvicorn main:app --reload
+uvicorn src.core.main:app --reload
 ```
+
+The API creates the authentication tables on startup. Register users with `POST /auth/register`; the frontend signs in through `POST /auth/login`.
 
 The PDF template is expected at `../pdfs/vegetated_BMP.pdf` relative to the `CMSC447` project directory.
 

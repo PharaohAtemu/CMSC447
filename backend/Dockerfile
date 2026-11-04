@@ -39,6 +39,7 @@ COPY --from=builder --chown=app:app /app /app
 
 # Place executables in the environment at the front of the path
 ENV PATH="/app/.venv/bin:$PATH"
+WORKDIR /app
 
 # Run the FastAPI application by default
-CMD ["fastapi", "dev", "--host", "0.0.0.0", "./app/src/main.py"]
+CMD ["uvicorn", "src.core.main:app", "--host", "0.0.0.0", "--port", "8000"]
