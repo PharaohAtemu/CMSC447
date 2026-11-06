@@ -1,11 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import ArcgisMapPicker from "./components/ArcGISMapPicker.jsx";
+import ArcgisMapPicker from "../components/ArcGISMapPicker.jsx";
 import "./App.css";
-import logo from './components/UMBClogo.png'
+import logo from '../components/UMBClogo.png'
 
-const API_URL = "http://localhost:8000";
+const API_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 const AUTH_SESSION_KEY = "stormwater-auth-session";
 const inspectionDate = new Date().toLocaleDateString();
+const PAVEMENT_FACILITY_TYPES = new Set([
+  "impervious area elimination",
+  "permeable pavement",
+]);
+
+function getFormType(facilityType) {
+  const normalizedType = String(facilityType || "").trim().toLowerCase();
+
+  if (PAVEMENT_FACILITY_TYPES.has(normalizedType)) {
+    return "pavement";
+  }
+
+  if (normalizedType === "green roof") {
+    return "other";
+  }
+
+  return "vegetated";
+}
 
 function readAuthSession() {
   try {
@@ -27,9 +45,8 @@ function getPdfFilename(data) {
   )}.pdf`;
 }
 
-
-//for the vegetated form
-const vegetatedBMPForm = {
+//information on all forms
+const generalBMPForm = {
   dateOfInspection: "",
   BMPName: "",
   BMPNumber: "",
@@ -45,7 +62,14 @@ const vegetatedBMPForm = {
   PhotoNum: "",
   present: false,
   drainageArea: "",
+  other: "",
+  issues: "",
+  verification: [],
+  verificationDetails: "",
+};
 
+//vegetated particular form
+const vegetatedBMPForm = {
   drainageCheck: [],
   drainageCheckStockpiles: "",
   drainageCheckOther: "",
@@ -101,16 +125,115 @@ const vegetatedBMPForm = {
   outletsCheckOther: "",
   outletsComments: "",
   outletsVerification: "",
+};
 
-  other: "",
-  issues: "",
-  verification: [],
-  verificationDetails: ""
+//pavement particular form
+const pavementBMPForm = {
+  drainageCheck: [],
+  drainageCheckStockpiles: "",
+  drainageCheckChemicals: "",
+  drainageCheckOther: "",
+  drainageRunOnRatio: "",
+  drainageComments: "",
+  drainageVerification: [],
+  drainageVerificationDetails: "",
+
+  preTreatment: [],
+  preTreatmentOther: "",
+  preTreatmentCheck: [],
+  preTreatmentComments: "",
+  preTreatmentVerification: "",
+
+  permableSurface: [],
+  permableSurfaceOther: "",
+  permableSurfaceCheck: [],
+  permableSurfaceCheckOther: "",
+  permableSurfaceComments: "",
+  permableSurfaceVerification: [],
+  permableSurfaceVerificationDetails: "",
+
+  overflow: [],
+  overflowOther: "",
+  overflowCheck: [],
+  overflowCheckOther: "",
+  overflowComments: "",
+  overflowVerification: "",
+};
+
+//other particular form
+const otherBMPForm = {
+
+  roofareaCheck: [],
+  roofareaCheckOther: "",
+  roofareaComments: "",
+  roofareaVerification: [],
+  roofareaVerificationDetails: "",
+
+  preTreatment: [],
+  preTreatmentOther: "",
+  preTreatmentCheck: [],
+  preTreatmentComments: "",
+  preTreatmentVerification: [],
+  preTreatmentVerificationDetails: "",
+
+  tank: [],
+  tankMaterial: "",
+  tankCheck: [],
+  tankCheckOther: "",
+  tankComments: "",
+  tankVerification: [],
+  tankVerificationDetails: "",
+
+  plumbing: [],
+  plumbingOther: "",
+  plumbingCheck: [],
+  plumbingCheckOther: "",
+  plumbingComments: "",
+  plumbingVerification: "",
+
+  overflow: [],
+  overflowOther: "",
+  overflowCheck: [],
+  overflowCheckOther: "",
+  overflowComments: "",
+  overflowVerification: [],
+  overflowVerificationDetails: "",
+
+  vegRoofType: [],
+  vegRoofTypeComments: "",
+  vegRoofTypeVerification: [],
+  vegRoofTypeVerificationDetails: "",
+
+  vegCheck: [],
+  vegCheckOther: "",
+  vegComments: "",
+  vegVerification: [],
+  vegVerificationDetails: "",
+
+  structual: [],
+  structualOther: "",
+  structuralCheck: [],
+  structuralCheckOther: "",
+  structuralComments: "",
+  structuralVerification: "",
+};
+
+const formFieldsByType = {
+  vegetated: vegetatedBMPForm,
+  pavement: pavementBMPForm,
+  other: otherBMPForm,
+};
+const initialForm = {
+  ...generalBMPForm,
+  ...vegetatedBMPForm,
+  ...pavementBMPForm,
+  ...otherBMPForm,
 };
 
 //these are all the mulit-choice checkboxes
 //for use of filling in pdf
-const checkboxArrayFields = [
+const checkboxArrayFieldsByType = {
+  vegetated: [
   "drainageCheck",
   "drainageVerification",
   "inletsPractices",
@@ -130,115 +253,134 @@ const checkboxArrayFields = [
   "vegetationVerification",
   "outlets",
   "outletsCheck",
-  "verification",
-];
+  ],
 
-function LoginScreen({ onLogin }) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  pavement: [
+    "drainageCheck",
+    "drainageVerification",
+    "preTreatment",
+    "preTreatmentCheck",
+    "permableSurface",
+    "permableSurfaceCheck",
+    "permableSurfaceVerification",
+    "overflow",
+    "overflowCheck"
+  ],
+
+  other: [
+    "roofareaCheck",
+    "roofareaVerification",
+    "preTreatment",
+    "preTreatmentCheck",
+    "preTreatmentVerification",
+    "tank",
+    "tankCheck",
+    "tankVerification",
+    "plumbing",
+    "plumbingCheck",
+    "overflow",
+    "overflowCheck",
+    "overflowVerification",
+    "vegRoofType",
+    "vegRoofTypeVerification",
+    "vegCheck",
+    "vegVerification",
+    "structual",
+    "structuralCheck"
+  ],
+};
+
+function Icon({ name, size = 20 }) {
+  const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+  if (name === 'eye') return <svg {...common}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>;
+  if (name === 'eye-off') return <svg {...common}><path d="M3 3l18 18M10.6 5.2A11.1 11.1 0 0 1 12 5c6.5 0 10 7 10 7a15.2 15.2 0 0 1-3.1 4.1M6.1 6.1C3.5 8.2 2 12 2 12s3.5 7 10 7c1.3 0 2.5-.3 3.5-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>;
+  if (name === 'lock') return <svg {...common}><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>;
+  if (name === 'arrow') return <svg {...common}><path d="M4 12h16m-6-6 6 6-6 6"/></svg>;
+  if (name === 'shield') return <svg {...common}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>;
+  return null;
+}
+
+function LoginScreen({ onLogin, onContinueAsGuest }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const controllerRef = useRef(null);
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setError("");
-    setSubmitting(true);
-
+    if (busy) return;
+    setError('');
+    if (!username.trim() || !password) {
+      setError('Enter both your username and password.');
+      return;
+    }
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setBusy(true);
     try {
       const response = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ username: username.trim(), password }),
+        signal: controller.signal,
       });
-      const result = await response.json().catch(() => ({}));
-
+      const tokens = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(result.detail || "Unable to sign in.");
+        throw new Error(response.status === 401
+          ? 'Incorrect username or password. Please try again.'
+          : 'Sign-in failed. Please try again.');
       }
-
-      setPassword("");
-      onLogin({ username: username.trim(), ...result });
-    } catch (requestError) {
-      setError(
-        requestError instanceof TypeError
-          ? "Unable to reach the sign-in service. Check that the backend is running."
-          : requestError.message
-      );
+      if (!tokens.access_token || !tokens.refresh_token) {
+        throw new Error('The login server did not return a complete session.');
+      }
+      onLogin({ ...tokens, username: username.trim() });
+      setPassword('');
+    } catch (err) {
+      if (err.name !== 'AbortError') setError(err.message || 'Unable to sign in.');
     } finally {
-      setSubmitting(false);
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
 
   return (
-    <main className="login-shell">
-      <div className="login-layout">
-        <section className="login-brand-panel">
-          <div className="login-logo-wrap">
-            <img src={logo} alt="UMBC" />
-          </div>
-          <p className="login-kicker">Facilities Management</p>
-          <h1>Stormwater<br />Site Inspection</h1>
-          <div className="login-rule" />
-          <p className="login-brand-caption">Inspection workspace</p>
-        </section>
-
-        <section className="login-form-panel" aria-labelledby="login-title">
-          <p className="login-kicker">Welcome</p>
-          <h2 id="login-title">Sign in</h2>
-          <p className="login-description">Enter your account details to continue.</p>
-
-          <form className="login-form" onSubmit={handleSubmit}>
-            <label htmlFor="login-username">Username</label>
-            <input
-              id="login-username"
-              name="username"
-              type="text"
-              autoComplete="username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-            />
-
-            <label htmlFor="login-password">Password</label>
-            <div className="password-control">
-              <input
-                id="login-password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-
-            {error && <p className="login-error" role="alert">{error}</p>}
-            <button type="submit" className="login-submit" disabled={submitting}>
-              {submitting ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
-
-          <p className="login-prototype-note">
-            Sign in with your registered account credentials.
-          </p>
-        </section>
-      </div>
+    <main className="page">
+      <section className="info-panel" aria-label="About UMBC Stormwater Management">
+        <div className="brand"><div className="brand-symbol">U</div><div><span className="brand-name">UMBC</span><span className="brand-sub">FACILITIES MANAGEMENT</span></div></div>
+        <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot"/> FIELD OPERATIONS PORTAL</div><h1>Smarter stormwater management starts here.</h1><p>One secure place to access campus stormwater facilities, inspections, and maintenance workflows.</p><div className="feature"><div className="feature-icon"><Icon name="shield" size={22}/></div><div><strong>Built for the field</strong><span>Designed for facility teams working across campus.</span></div></div></div>
+        <div className="info-footer">UMBC • Stormwater Facility Management</div>
+        <div className="decor decor-one" aria-hidden="true"/><div className="decor decor-two" aria-hidden="true"/>
+      </section>
+      <section className="form-panel">
+        <div className="mobile-brand">UMBC <span> / Facilities Management</span></div>
+        <div className="login-card">
+          <>
+            <div className="form-kicker">WELCOME BACK</div><h2>Sign in to your account</h2><p className="form-description">Enter your credentials to access the Stormwater Management portal.</p>
+            <form onSubmit={handleSubmit} noValidate>
+                <label htmlFor="username">Username</label>
+                <input id="username" name="username" autoComplete="username" inputMode="text" placeholder="Enter your username" value={username} onChange={(event) => { setUsername(event.target.value); if (error) setError(''); }} disabled={busy} required />
+                <div className="password-header"><label htmlFor="password">Password</label></div>
+                <div className="password-field"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(''); }} disabled={busy} required /><button type="button" className="visibility-button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}><Icon name={showPassword ? 'eye-off' : 'eye'} /></button></div>
+                {error && <div className="error-box" role="alert">{error}</div>}
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? <><span className="spinner" aria-hidden="true"/> Signing in...</> : <>Sign in <Icon name="arrow" size={19}/></>}</button>
+            </form>
+            <div className="security-note"><Icon name="lock" size={16}/> Authorized UMBC Facilities Management personnel only.</div>
+            <button type="button" className="guest-button" onClick={onContinueAsGuest}>Continue as guest</button>
+          </>
+        </div>
+        <div className="form-footer">© {new Date().getFullYear()} UMBC Stormwater Facility Management</div>
+      </section>
     </main>
   );
 }
 
+
 export default function App() {
   const [authSession, setAuthSession] = useState(readAuthSession);
-  const [form, setForm] = useState(vegetatedBMPForm);
+  const [form, setForm] = useState(initialForm);
   const [activeStep, setActiveStep] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
   const [pdfFilename, setPdfFilename] = useState("");
@@ -248,7 +390,11 @@ export default function App() {
   const [fieldErrors, setFieldErrors] = useState({});
   const formRef = useRef(null);
   const pendingFocusField = useRef("");
-  const stepCount = 10;
+  const formType = getFormType(form.FacilityType);
+  const isVegetatedForm = formType === "vegetated";
+  const finalStepIndex = isVegetatedForm ? 9 
+  : formType == "pavement" ? 5 : 8;
+  const stepCount = finalStepIndex + 1;
 
   function signOut() {
     sessionStorage.removeItem(AUTH_SESSION_KEY);
@@ -261,6 +407,10 @@ export default function App() {
   }
 
   async function authenticatedFetch(path, options) {
+    if (!authSession?.access_token) {
+      throw new Error("Sign in with an account to use this feature.");
+    }
+
     const sendRequest = (accessToken) =>
       fetch(`${API_URL}${path}`, {
         ...options,
@@ -382,6 +532,8 @@ export default function App() {
 
   //get information from selected spot on map
   const handleLocationSelected = useCallback((location) => {
+    setActiveStep(0);
+
     if (!location) {
       setForm((current) => ({
         ...current,
@@ -392,6 +544,7 @@ export default function App() {
         UMBCPRFNumber: "",
         FacilityName: "",
         FacilityType: "",
+        DrainageArea: "",
         drainageArea: "",
         siteAddress: "",
         latitude: "",
@@ -406,6 +559,7 @@ export default function App() {
       ...current,
       ...location,
       BMPName: location.FacilityName ?? current.BMPName,
+      drainageArea: location.DrainageArea == null ? "" : String(location.DrainageArea),
       BMPNumber: location.BMPNumber == null ? "" : String(location.BMPNumber),
       siteAddress: String(location.latitude +", "+location.longitude),
       dateOfInspection: inspectionDate,
@@ -413,11 +567,46 @@ export default function App() {
   }, []);
 
   function prepareRequestData() {
-    const requestData = { ...form };
+    const sharedData = Object.fromEntries(
+      Object.keys(generalBMPForm).map((field) => [field, form[field]])
+    );
+    const variantData = Object.fromEntries(
+      Object.entries(formFieldsByType[formType]).map(([field, initialValue]) => {
+        const currentValue = form[field];
+        const valueMatchesType = Array.isArray(initialValue)
+          ? Array.isArray(currentValue)
+          : typeof currentValue === typeof initialValue;
+
+        return [field, valueMatchesType ? currentValue : initialValue];
+      })
+    );
+    const requestData = {
+      ...sharedData,
+      ...variantData,
+      formType,
+      FacilityType: form.FacilityType,
+      latitude: form.latitude ?? null,
+      longitude: form.longitude ?? null,
+    };
+
+    for (const coordinate of ["latitude", "longitude"]) {
+      if (requestData[coordinate] === "") {
+        requestData[coordinate] = null;
+      }
+    }
+
     if (requestData.BMPNumber === "") {
       requestData.BMPNumber = null;
     }
-    for (const field of checkboxArrayFields) {
+
+    if (formType === "pavement") {
+      requestData.preTreatmentVerification =
+        typeof form.preTreatmentVerification === "string"
+          ? form.preTreatmentVerification
+          : "";
+    }
+
+    for (const field of ["verification", ...checkboxArrayFieldsByType[formType]]) {
       if (!Array.isArray(requestData[field])) {
         requestData[field] = [];
       }
@@ -496,6 +685,11 @@ export default function App() {
   }
 
   async function submitToBox() {
+    if (!isVegetatedForm) {
+      setMessage("Box submission for this form has not been configured yet.");
+      return;
+    }
+
     setBoxSubmitting(true);
     setMessage("");
 
@@ -521,9 +715,16 @@ export default function App() {
     }
   }
 
-  if (!authSession?.access_token) {
-    return <LoginScreen onLogin={completeLogin} />;
+  if (!authSession?.access_token && authSession?.mode !== "guest") {
+    return (
+      <LoginScreen
+        onLogin={completeLogin}
+        onContinueAsGuest={() => completeLogin({ mode: "guest", username: "Guest" })}
+      />
+    );
   }
+
+  const isGuest = authSession.mode === "guest";
 
   return (
     <main className="app-shell">
@@ -541,9 +742,9 @@ export default function App() {
       </header>
 
       <div className="session-bar">
-        <span>Signed in as <strong>{authSession.username}</strong></span>
+        <span>{isGuest ? "Using guest access" : <>Signed in as <strong>{authSession.username}</strong></>}</span>
         <button type="button" onClick={signOut}>
-          Sign out
+          {isGuest ? "Exit guest access" : "Sign out"}
         </button>
       </div>
 
@@ -569,6 +770,10 @@ export default function App() {
 
         <p className = "selection-item">
           <strong>Facility Type: </strong> {form.FacilityType || "None selected"}
+        </p>
+
+        <p className="selection-item">
+          <strong>Inspection Form:</strong> {formType === "other" ? "Green Roof" : formType}
         </p>
 
         <p className="selection-item">
@@ -685,8 +890,12 @@ export default function App() {
           Is BMP Still Present?
         </label>
 
+          {/* veg specific form*/}
         </div>
+        {isVegetatedForm ? (
+          <>
         <div className={`step ${activeStep === 1 ? "active" : ""}`}>
+
           <div className="checkbox-group-label checkbox-list">
             <span className="checkbox-group-heading">Drainage</span>
             <span className="checkbox-group-subheading">Check for</span>
@@ -694,23 +903,28 @@ export default function App() {
               <label htmlFor="erosion">Erosion</label>
               <input type="checkbox" name="drainageCheck" value="erosion" checked={form.drainageCheck.includes("erosion")} onChange={updateField} id="erosion" />
             </div>
+
             <div className="checkbox-option">
               <label htmlFor="sediment">Sediment/Grit/Dirt</label>
               <input type="checkbox" name="drainageCheck" value="sediment" checked={form.drainageCheck.includes("sediment")} onChange={updateField} id="sediment" />
             </div>
+
             <div className="checkbox-option checkbox-option-with-detail">
               <label htmlFor="stockpiles">Stockpiles</label>
               <input type="checkbox" name="drainageCheck" value="stockpiles" checked={form.drainageCheck.includes("stockpiles")} onChange={updateField} id="stockpiles" />
               <input name="drainageCheckStockpiles" value={form.drainageCheckStockpiles} onChange={updateField} aria-label="Stockpiles details (optional)" />
             </div>
+
             <div className="checkbox-option">
               <label htmlFor="bare-soil">Bare Soil</label>
               <input type="checkbox" name="drainageCheck" value="bare-soil" checked={form.drainageCheck.includes("bare-soil")} onChange={updateField} id="bare-soil" />
             </div>
+
             <div className="checkbox-option">
               <label htmlFor="chemicals">Chemicals, oil, etc.</label>
               <input type="checkbox" name="drainageCheck" value="chemicals" checked={form.drainageCheck.includes("chemicals")} onChange={updateField} id="chemicals" />
             </div>
+            
             <div className="checkbox-option checkbox-option-with-detail">
               <label htmlFor="other">Other</label>
               <input type="checkbox" name="drainageCheck" value="other" checked={form.drainageCheck.includes("other")} onChange={updateField} id="other" />
@@ -1276,7 +1490,62 @@ export default function App() {
             </label>
         </div>
 
-        <div className={`step ${activeStep === 9 ? "active" : ""}`}>
+          </>
+        ) : (
+          <div className={`step ${activeStep === 1 ? "active" : ""}`}>
+            <h3>{formType === "pavement" ? "Pavement BMP Inspection" : "Green Roof Inspection"}</h3>
+            <div className="form-variant-fields" data-form-type={formType}>
+              {formType === "pavement" && (
+              <div className="checkbox-group-label checkbox-list">
+                <span className="checkbox-group-heading">Pavement</span>
+                <span className="checkbox-group-subheading">Check for</span>
+                <div className="checkbox-option">
+                  <label htmlFor="erosion">Erosion</label>
+                  <input type="checkbox" name="drainageCheck" value="erosion" checked={form.drainageCheck.includes("erosion")} onChange={updateField} id="erosion" />
+                </div>
+                <div className="checkbox-option">
+                  <label htmlFor="sediment">Sediment/Grit/Dirt</label>
+                  <input type="checkbox" name="drainageCheck" value="sediment" checked={form.drainageCheck.includes("sediment")} onChange={updateField} id="sediment" />
+                </div>
+                <div className="checkbox-option checkbox-option-with-detail">
+                  <label htmlFor="stockpiles">Stockpiles:</label>
+                  <input type="checkbox" name="drainageCheck" value="stockpiles" checked={form.drainageCheck.includes("stockpiles")} onChange={updateField} id="stockpiles" />
+                  <input name="drainageCheckStockpiles" value={form.drainageCheckStockpiles} onChange={updateField} aria-label="Stockpiles details" />
+                </div>
+                <div className="checkbox-option">
+                  <label htmlFor="bare-soil">Bare soil</label>
+                  <input type="checkbox" name="drainageCheck" value="bare-soil" checked={form.drainageCheck.includes("bare-soil")} onChange={updateField} id="bare-soil" />
+                </div>
+                <div className="checkbox-option checkbox-option-with-detail">
+                  <label htmlFor="chemicals">Chemicals, oil, etc.:</label>
+                  <input type="checkbox" name="drainageCheck" value="chemicals" checked={form.drainageCheck.includes("chemicals")} onChange={updateField} id="chemicals" />
+                  <input name="drainageCheckChemicals" value={form.drainageCheckChemicals} onChange={updateField} aria-label="Chemicals details" />
+                </div>
+                <div className="checkbox-option checkbox-option-with-detail">
+                  <label htmlFor="other">Other:</label>
+                  <input type="checkbox" name="drainageCheck" value="other" checked={form.drainageCheck.includes("other")} onChange={updateField} id="other" />
+                  <input name="drainageCheckOther" value={form.drainageCheckOther} onChange={updateField} aria-label="Other pavement details" />
+                </div>
+                <div className="checkbox-option checkbox-option-with-detail">
+                  <label htmlFor="run-on-ratio">Approximate ratio of “run-on” area to permeable:</label>
+                  <input type="checkbox" name="drainageCheck" value="run-on-ratio" checked={form.drainageCheck.includes("run-on-ratio")} onChange={updateField} id="run-on-ratio" />
+                  <input name="drainageRunOnRatio" value={form.drainageRunOnRatio} onChange={updateField} aria-label="Run-on area to permeable area ratio" />
+                </div>
+                <div className="checkbox-option">
+                  <label htmlFor="asphalt">Asphalt</label>
+                  <input type="checkbox" name="drainageCheck" value="asphalt" checked={form.drainageCheck.includes("asphalt")} onChange={updateField} id="asphalt" />
+                </div>
+                <div className="checkbox-option">
+                  <label htmlFor="turf-landscaped">Turf/Landscaped areas</label>
+                  <input type="checkbox" name="drainageCheck" value="turf-landscaped" checked={form.drainageCheck.includes("turf-landscaped")} onChange={updateField} id="turf-landscaped" />
+                </div>
+              </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className={`step ${activeStep === finalStepIndex ? "active" : ""}`}>
 
             Other
             <input name = "other"
@@ -1335,14 +1604,19 @@ export default function App() {
           <h2 id="check-pdf">3. Check PDF, Download, or Submit to Box</h2>
 
         <div className="form-actions">
-          <button type="submit" disabled={loading}>
+          <button type="submit" disabled={loading || isGuest}>
             {loading ? "Generating..." : "Generate PDF Preview"}
           </button>
 
-          <button type="button" onClick={submitToBox} disabled={loading || boxSubmitting}>
+          <button type="button" onClick={submitToBox} disabled={loading || boxSubmitting || isGuest}>
             {boxSubmitting ? "Uploading..." : "Submit to Box"}
           </button>
         </div>
+        {isGuest && (
+          <p className="guest-access-note">
+            Sign in with an account to generate PDF previews or submit inspections to Box.
+          </p>
+        )}
       </form>
       {Object.keys(fieldErrors).length > 0 && (
         <section className="validation-errors" role="alert" aria-live="assertive">

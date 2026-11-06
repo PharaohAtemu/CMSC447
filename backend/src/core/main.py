@@ -5,7 +5,7 @@ import uuid
 import uvicorn
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 #from boxsdk import Client, JWTAuth
 #from boxsdk.exception import BoxAPIException
 
@@ -28,8 +28,12 @@ from src.models.user import User
 load_dotenv()
 
 BOX_FOLDER_ID = os.getenv("BOX_FOLDER_ID", "")
-PDF_TEMPLATE = Path(__file__).resolve().parents[3] / "pdfs" / "vegetated_BMP.pdf"
-FILLED_PDF = PDF_TEMPLATE.with_name("filled.pdf")
+PDF_DIRECTORY = Path(__file__).resolve().parents[3] / "pdfs"
+PDF_TEMPLATES = {
+    "vegetated": PDF_DIRECTORY / "vegetated_BMP.pdf",
+    "pavement": PDF_DIRECTORY / "pavement_BMP.pdf",
+    "other": PDF_DIRECTORY / "other_BMP.pdf",
+}
 ARCGIS_LAYER_URL = os.getenv("ARCGIS_LAYER_URL", "")
 
 app = FastAPI(title="ArcGIS PDF Form API")
@@ -57,13 +61,18 @@ async def create_auth_tables() -> None:
 
 
 class FormData(BaseModel):
+    formType: Literal["vegetated", "pavement", "other"] = "vegetated"
     dateOfInspection: str = Field(..., min_length=1)
     BMPName: str = Field(..., min_length=1)
     BMPNumber: Optional[str] = None
+    SWMTrackingNumber: str = ""
+    MDESFNumber: str = ""
+    UMBCPRFNumber: str = ""
     InspectionType: str = Field(..., min_length=1)
     BMPType: str = Field(..., min_length=1)
     ServiceDate: str = Field(..., min_length=1)
     siteAddress: str = Field(..., min_length=1)
+    drainageArea: str = ""
     InspectorVerification: str = Field(..., min_length=1)
     InspectorCreds: str = Field(..., min_length=1)
     PhotoNum: int = Field(..., ge=0)
@@ -164,24 +173,109 @@ def draw_checkbox(page: pymupdf.Page, x: float, y: float) -> None:
     )
 
 
-def fill_pdf(data: FormData) -> bytes:
-    if not PDF_TEMPLATE.exists():
-        raise FileNotFoundError(f"PDF template not found at {PDF_TEMPLATE}")
+GENERAL_TEXT_FIELD_POSITIONS = {
+    "dateOfInspection": (0, 135, 100),
+    "BMPName": (0, 360, 114),
+    "BMPNumber": (0, 640, 100),
+    "ServiceDate": (0, 192, 194),
+    "siteAddress": (0, 400, 192),
+    "InspectorVerification": (0, 156, 232),
+    "InspectorCreds": (0, 452, 232),
+    "PhotoNum": (0, 156, 266),
+    "other": (2, 180, 158),
+    "issues": (2, 180, 194),
+    "SWMTrackingNumber": None,
+    "MDESFNumber": None,
+    "UMBCPRFNumber": None,
+    "drainageArea": None,
+}
 
-    with pymupdf.open(str(PDF_TEMPLATE)) as document:
+
+def fill_general_fields(document: pymupdf.Document, data: FormData) -> None:
+    for field_name, position in GENERAL_TEXT_FIELD_POSITIONS.items():
+        if position is None:
+            continue
+
+        page_index, x, y = position
+        if data.formType == "pavement" and field_name in {"other", "issues"}:
+            page_index = 1
+
+        if page_index >= len(document):
+            continue
+
+        value = getattr(data, field_name)
+        document[page_index].insert_text((x, y), str(value or ""), fontsize=12)
+
+    page = document[0]
+    if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
+        draw_checkbox(page, 146, 120)
+    elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
+        draw_checkbox(page, 400, 120)
+
+    bmp_type_positions = {
+        "Stormwater Retrofit": (116, 156),
+        "New LID Practice": (260, 156),
+        "Old Stormwater Practice": (368, 156),
+        "Homeowner BMP": (524, 156),
+    }
+    if data.BMPType in bmp_type_positions:
+        draw_checkbox(page, *bmp_type_positions[data.BMPType])
+
+    draw_checkbox(page, 436 if data.present else 508, 254)
+
+    verification_page_index = 1 if data.formType == "pavement" else 2
+    if verification_page_index >= len(document):
+        return
+
+    verification_page = document[verification_page_index]
+    if "functioningProperly" in data.verification:
+        draw_checkbox(verification_page, 184, 236)
+    elif "requiresMaintenance" in data.verification:
+        draw_checkbox(verification_page, 184, 264)
+        verification_page.insert_text((184, 300), str(data.verificationDetails), fontsize=12)
+    elif "downgrade" in data.verification:
+        draw_checkbox(verification_page, 184, 360)
+
+
+def fill_pavement_fields(document: pymupdf.Document, data: FormData) -> None:
+    return
+
+
+def fill_other_fields(document: pymupdf.Document, data: FormData) -> None:
+    return
+
+
+def fill_pdf(data: FormData) -> bytes:
+    template = PDF_TEMPLATES[data.formType]
+    if not template.exists():
+        raise FileNotFoundError(f"PDF template not found at {template}")
+
+    if data.formType == "vegetated":
+        return fill_vegetated_pdf(data)
+
+    with pymupdf.open(str(template)) as document:
+        fill_general_fields(document, data)
+
+        if data.formType == "pavement":
+            fill_pavement_fields(document, data)
+        else:
+            fill_other_fields(document, data)
+
+        return document.tobytes()
+
+
+def fill_vegetated_pdf(data: FormData) -> bytes:
+    template = PDF_TEMPLATES["vegetated"]
+    if not template.exists():
+        raise FileNotFoundError(f"PDF template not found at {template}")
+
+    with pymupdf.open(str(template)) as document:
         page = document[0]
         page2 = document[1]
         page3 = document[2]
+        fill_general_fields(document, data)
 
         #first page text
-        page.insert_text((135, 100), str(data.dateOfInspection), fontsize=12)
-        page.insert_text((360, 114), str(data.BMPName), fontsize=12)
-        page.insert_text((640, 100), str(data.BMPNumber or ""), fontsize=12)
-        page.insert_text((192,194), str(data.ServiceDate), fontsize=12)
-        page.insert_text((400, 192), str(data.siteAddress), fontsize=12)
-        page.insert_text((156, 232), str(data.InspectorVerification), fontsize=12)
-        page.insert_text((452, 232), str(data.InspectorCreds), fontsize=12)
-        page.insert_text((156, 266), str(data.PhotoNum or ""), fontsize=12)
         page.insert_text((340, 318), str(data.drainageComments), fontsize=12)
         page.insert_text((540, 354), str(data.drainageVerificationDetails), fontsize=12)
         page.insert_text((340, 410), str(data.inletsComments), fontsize=12)
@@ -201,30 +295,9 @@ def fill_pdf(data: FormData) -> bytes:
 
         #third page text
         page3.insert_text((340, 66), str(data.outletsComments), fontsize=12)
-        page3.insert_text((180, 158), str(data.other), fontsize=12)
-        page3.insert_text((180, 194), str(data.issues), fontsize=12)
 
         #All of the checkboxes are here
         #first page checkboxes
-        if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
-            draw_checkbox(page, 146, 120)
-        elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
-            draw_checkbox(page, 400, 120)
-
-        if data.BMPType == "Stormwater Retrofit":
-            draw_checkbox(page, 116, 156)
-        elif data.BMPType == "New LID Practice":
-            draw_checkbox(page, 260, 156)
-        elif data.BMPType == "Old Stormwater Practice":
-            draw_checkbox(page, 368, 156)
-        elif data.BMPType == "Homeowner BMP":
-            draw_checkbox(page, 524, 156)
-
-        if data.present == True:
-            draw_checkbox(page, 436, 254)
-        elif data.present == False:
-            draw_checkbox(page, 508, 254)
-
         if "erosion" in data.drainageCheck:
             draw_checkbox(page, 168, 306)
         if "sediment" in data.drainageCheck:
@@ -399,14 +472,6 @@ def fill_pdf(data: FormData) -> bytes:
         if "other" in data.outletsCheck:
             draw_checkbox(page3, 168, 132)
             page3.insert_text((220, 138), str(data.outletsCheckOther), fontsize=12)
-
-        if "functioningProperly" in data.verification:
-            draw_checkbox(page3, 184, 236)
-        elif "requiresMaintenance" in data.verification:
-            draw_checkbox(page3, 184, 264)
-            page3.insert_text((184, 300), str(data.verificationDetails), fontsize=12)
-        elif "downgrade" in data.verification:
-            draw_checkbox(page3, 184, 360)
 
         pdf_bytes = document.tobytes(garbage=0, deflate=False)
 
