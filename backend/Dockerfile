@@ -19,14 +19,14 @@ ENV UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
 # have uv install only the project dependencies
 RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-install-project --no-dev
+  --mount=type=bind,source=uv.lock,target=uv.lock \
+  --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+  uv sync --frozen --no-install-project --no-dev
 # Copy everything  over from the base of backend onto the docker image
 ADD . /app
 # Install the project onto the docker iamge
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+  uv sync --frozen --no-dev
 
 
 # Then, use a final image without uv
@@ -40,5 +40,12 @@ COPY --from=builder --chown=app:app /app /app
 # Place executables in the environment at the front of the path
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Run the FastAPI application by default
-CMD ["fastapi", "dev", "--host", "0.0.0.0", "./app/src/main.py"]
+# Everything (uvicorn, alembic, the CLI scripts) runs from /app
+WORKDIR /app
+
+# Production server, meant to sit behind the nginx proxy:
+#  --proxy-headers          use X-Forwarded-For / -Proto from the proxy ...
+#  FORWARDED_ALLOW_IPS      ... but ONLY from the address(es) in this env var
+#                           (compose.yaml sets it to the proxy container's IP;
+#                           the uvicorn default is 127.0.0.1, i.e. trust nobody)
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

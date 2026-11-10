@@ -1,14 +1,15 @@
 """Single-use, short-lived tokens for account invites and password resets.
 
-Created now so the schema is ready; unused until the account-lifecycle
-phase. Only the hash of a token is stored.
+Only the hash of a token is stored. `created_at` lets us count how many links
+were issued for a user recently (per-target rate limit) straight from the
+database.
 """
 
 import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey
+from sqlalchemy import DateTime, ForeignKey, func
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.mysql import CHAR
 from sqlalchemy.orm import Mapped, mapped_column
@@ -49,4 +50,7 @@ class OneTimeToken(Base):
     )
     used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -1,86 +1,137 @@
 # 447 Backend
 
-FastAPI backend using async SQLAlchemy 2.0 (MySQL) and JWT-based authentication.
+FastAPI backend: async SQLAlchemy 2.0 + MySQL, Alembic migrations, JWT access
+tokens, database-backed rotating refresh tokens in httpOnly cookies, and
+role-based user administration. Served behind an nginx reverse proxy.
 
 ## Stack
 
-- **FastAPI** — web framework
-- **SQLAlchemy 2.0 (async)** + **asyncmy** — ORM / MySQL driver
-- **Pydantic v2** / **pydantic-settings** — request validation & config
-- **bcrypt** — password hashing (salting is automatic)
-- **PyJWT** — access/refresh token issuance & verification
+- **FastAPI**, **uvicorn**
+- **SQLAlchemy 2.0 (async)** + **asyncmy**, **Alembic**
+- **bcrypt** (passwords), **PyJWT** (access tokens), `secrets` + SHA-256 (refresh and one-time tokens)
+- **pydantic v2 / pydantic-settings**
+- **nginx** (HTTPS, static frontend, `/api` proxy), **Docker Compose**
 
-## Project layout
-
-```
-src/
-├── main.py              # FastAPI app, lifespan (table creation), router wiring
-├── api/
-│   ├── auth.py          # POST /auth/register, /auth/login, /auth/refresh
-│   └── deps.py          # get_current_user, require_access_level dependencies
-├── core/
-│   ├── config.py        # pydantic-settings, reads .env
-│   └── security.py      # password hashing + JWT create/decode
-├── db/
-│   ├── base.py           # declarative Base
-│   └── session.py        # async engine + get_db()
-├── models/
-│   └── user.py           # User ORM model + AccessLevel enum
-├── schemas/
-│   ├── user.py            # UserCreate / UserRead
-│   └── token.py           # Token / TokenPayload / RefreshRequest
-└── services/
-    └── auth_service.py    # DB lookups, user creation, credential checks
-```
-
-## Setup (all of the following should be done in the backend folder)
-1. Install [uv](https://docs.astral.sh/uv/#installation)
-2. Create venv with uv:
-```
-   uv venv
-```
-3. Activate venv
-4. Sync dependencies:
-   ```
-   uv sync
-   ```
-5. Copy `env.example` to `.env` and fill in a real `DATABASE_URL` and a random `JWT_SECRET_KEY` (e.g. `openssl rand -hex 32`).
-6. Run the app (Not preferred, use docker if possible):
-   ```
-   uv run uvicorn src.main:app --reload
-   ```
-   OR go to project root (../), copy `env.example` to `.env` and fill it out.
-   Then, run `docker compose up`
-4. Interactive docs: `http://localhost:8000/docs`
-
-## Dependencies
-`fastapi uvicorn[standard] "sqlalchemy[asyncio]" asyncmy pydantic-settings bcrypt pyjwt python-multipart email-validator`
-
-## Database
-
-Tables are created automatically on startup (`Base.metadata.create_all` in `main.py`'s lifespan) for development convenience. This never alters existing tables, so once the schema is stable, switch to Alembic:
+## Layout
 
 ```
-uv add alembic
-alembic init migrations
+backend/
+├── alembic.ini
+├── migrations/versions/        0001 baseline, 0002 token columns
+├── tests/test_policy.py        actor x target x action permission matrix
+├── docs/API_GUIDE.md           endpoint reference + React integration guide
+└── src/
+    ├── main.py                 app, CORS (dev only), docs switches, cleanup task
+    ├── api/
+    │   ├── router.py           mounts everything under /api, GET /api/health
+    │   ├── auth.py             login, refresh, logout, logout-all, accept-invite, reset-password
+    │   ├── users.py            admin user management
+    │   ├── me.py               /api/me, change password, delete account
+    │   ├── deps.py             current user, role gate, Origin check, rate limit
+    │   └── cookies.py          the refresh cookie's attributes
+    ├── core/                   config, security, policy (permissions), rate_limit, time
+    ├── db/                     engine/session, declarative base
+    ├── models/                 User, RefreshToken, OneTimeToken, AuditLog
+    ├── schemas/                request/response models (extra="forbid" on inputs)
+    ├── services/               auth, token, one-time token, user, audit logic
+    └── scripts/create_super_admin.py
+proxy/nginx.conf                 (repo root, next to compose.yaml)
 ```
 
-## Auth model
+## Compose services
 
-- Users have a UUID primary key, a unique email, a unique username (set at signup, treated as immutable), a bcrypt password hash, and an `access_level` (`normal` / `group_admin` / `super_admin`), defaulting to `normal` and never client-settable.
-- Login returns a short-lived **access token** and a longer-lived **refresh token** (both JWTs, signed not encrypted).
-- Protect a route: `Depends(get_current_user)`.
-- Gate a route by role: `Depends(require_access_level(AccessLevel.GROUP_ADMIN))`.
+| Service | Purpose |
+|---|---|
+| `db` | MySQL 8.4. No published port. |
+| `db-setup` | One-shot on every `up`: creates/refreshes the limited runtime MySQL user (DML only). |
+| `migrate` | One-shot: `alembic upgrade head` as the owner account. |
+| `api` | uvicorn behind the proxy. Not published (see `compose.override.yaml` for dev). |
+| `proxy` | nginx: HTTPS on 443, redirect on 80, serves `frontend/dist`, forwards `/api/*`. |
 
-See `docs/API_GUIDE.md` for endpoint details and frontend integration notes.
+## Environment
 
-## Security notes / things to revisit before production
+Root `.env` (compose): `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`,
+`MYSQL_PASSWORD` (owner/migration), `MYSQL_APP_USER`, `MYSQL_APP_PASSWORD`
+(runtime). Use URL-safe passwords without `'` or `\` — they are interpolated
+into `DATABASE_URL` and SQL.
 
-- **Refresh tokens are stateless** — valid until they expire, with no way to revoke a specific one (e.g. on logout or theft). To support revocation, store a hash of each issued refresh token in a table and check/delete it on refresh/logout, rather than trusting the JWT alone.
-- **No rate limiting** on `/auth/login` — add one (e.g. `slowapi`, or at the reverse proxy) to slow down credential-stuffing attempts.
-- **No email verification** on registration — anyone can register with an email address they don't own.
-- **No `/users/me`-style endpoint yet** — the frontend currently has no way to learn the logged-in user's `access_level` after login (it's not in the JWT payload, only `sub`/`exp`/`iat`/`type`). Add a small `/users/me` endpoint (or embed `access_level` as an extra token claim, accepting that it goes stale until the next login/refresh if the role changes) before building role-based UI.
-- **CORS isn't configured** — add `CORSMiddleware` in `main.py`, restricted to your actual frontend origin(s), before deploying.
-- **Serve over HTTPS in production** — a bearer token sent over plain HTTP is trivially interceptable.
-- **Secrets** — `JWT_SECRET_KEY` must be a long random value from a secret manager or untracked `.env` file; rotating it invalidates every outstanding token.
-- Duplicate **email** registration isn't caught as cleanly as duplicate username yet (see the comment in `src/api/auth.py::register`) — it currently surfaces as a raw DB integrity error rather than a clean `400`.
+`backend/.env`: see `.env.example` (JWT secret, token lifetimes, cookie and
+origin settings). Do not set `DATABASE_URL` there when using Docker.
+
+### Production settings
+
+```
+ENVIRONMENT=production            # no CORS, docs/openapi disabled
+COOKIE_SECURE=true
+COOKIE_SAMESITE=strict            # (lax is fine if strict breaks a flow)
+ALLOWED_ORIGINS=https://your.domain
+FRONTEND_BASE_URL=https://your.domain
+JWT_SECRET_KEY=<openssl rand -hex 32>
+```
+
+## First run
+
+```bash
+# 1. TLS certificate for the proxy (self-signed, localhost). Keep proxy/certs out of git.
+mkdir -p proxy/certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -keyout proxy/certs/privkey.pem -out proxy/certs/fullchain.pem \
+  -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost"
+
+# 2. Build the frontend so proxy can serve it (produces frontend/dist)
+
+# 3. Start everything; db-setup and migrate run automatically
+docker compose up --build -d
+
+# 4. Create the first super_admin (password read from your shell, never printed)
+read -rs SUPER_ADMIN_PASSWORD && export SUPER_ADMIN_PASSWORD
+docker compose run --rm -w /app \
+  -e SUPER_ADMIN_EMAIL=you@example.com -e SUPER_ADMIN_USERNAME=admin \
+  -e SUPER_ADMIN_PASSWORD api python -m src.scripts.create_super_admin
+```
+
+The CLI does nothing if a super_admin already exists. Passwords: 12+
+characters, at most 72 bytes (bcrypt).
+
+Local development: `compose.override.yaml` (auto-loaded) publishes the API on
+`127.0.0.1:8000`; interactive docs are at `/api/docs` when
+`ENVIRONMENT=development`. On a server run `docker compose -f compose.yaml up -d`.
+
+## Tests
+
+```bash
+uv run pytest
+```
+Needs the `[tool.pytest.ini_options]` table from `pyproject.pytest.snippet.toml`
+added to `pyproject.toml`.
+
+## Access model
+
+- **normal**: change own password, delete own account (both need the current password).
+- **group_admin**: create and manage `normal` users. Cannot touch other group admins.
+- **super_admin**: manage everyone else, create any role.
+- Nobody manages themselves through `/api/users`, nobody assigns a role above their own,
+  and the last active super_admin cannot be deleted, demoted or deactivated.
+- No admin can set another user's password; they issue a one-time link instead.
+- There is no public registration and no email: the admin copies invite/reset links
+  from the API response and passes them on. Links use a URL fragment (`#token=`).
+
+Full endpoint details: `docs/API_GUIDE.md`.
+
+## Security notes
+
+Implemented: refresh tokens stored hashed, rotated on every use with reuse detection
+and a 30-day absolute cap; httpOnly cookie scoped to `/api/auth`; Origin check on
+refresh/logout; role read from the database on every request; same 401 for unknown
+account / wrong password / disabled account (with dummy-hash timing equalization);
+single-use hashed one-time tokens; mass-assignment protection; audit log for privileged
+actions; limited MySQL runtime user; trusted-proxy-only forwarded headers.
+
+Known limits / not done yet:
+- Access tokens stay valid up to 15 minutes after logout-all, password change or role
+  change (role and `is_active` are re-read from the DB, so those two act immediately).
+- Rate limits are in-memory (one process). Login throttling/lockout, slowapi and
+  `pip-audit` belong to the hardening phase, as do generic error bodies, log hygiene,
+  backups, and running the container as the non-root `app` user.
+- No self-service "forgot password" (needs an email channel).
+- `JWT_SECRET_KEY` still has an insecure default; always set it.
