@@ -1,0 +1,8 @@
+# Loaded automatically by `docker compose up` next to compose.yaml, for LOCAL
+# DEVELOPMENT ONLY. It lets the Vite dev server (running on your machine)
+# reach the API directly. On a server, run with `-f compose.yaml` only so the
+# API stays reachable solely through the proxy.
+services:
+  api:
+    ports:
+      - "127.0.0.1:8000:8000"
