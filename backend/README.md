@@ -74,9 +74,25 @@ JWT_SECRET_KEY=<openssl rand -hex 32>
 ```bash
 # 1. TLS certificate for the proxy (self-signed, localhost). Keep proxy/certs out of git.
 mkdir -p proxy/certs
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
-  -keyout proxy/certs/privkey.pem -out proxy/certs/fullchain.pem \
-  -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost"
+# generate signing CA
+openssl req -x509 -newkey rsa:4096 -nodes -days 3650 \
+  -keyout proxy/certs/ca.key -out proxy/certs/ca.crt \
+  -subj "/CN=Local Development CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+# generate localhost cert
+openssl req -newkey rsa:2048 -nodes \
+  -keyout proxy/certs/privkey.pem \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -addext "basicConstraints=critical,CA:FALSE" \
+  -addext "extendedKeyUsage=serverAuth" \
+  | openssl x509 -req -days 365 -sha256 \
+      -CA proxy/certs/ca.crt -CAkey proxy/certs/ca.key \
+      -set_serial 01 \
+      -copy_extensions copy \
+      -out proxy/certs/fullchain.pem
 
 # 2. Build the frontend so proxy can serve it (produces frontend/dist)
 
