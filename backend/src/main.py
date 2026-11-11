@@ -1,16 +1,10 @@
-import io
 import os
 import re
-import uuid
 import uvicorn
-from datetime import datetime, timezone
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Literal, Optional
-#from boxsdk import Client, JWTAuth
-#from boxsdk.exception import BoxAPIException
+from typing import Literal, Optional
 
-
-import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,19 +21,26 @@ from src.models.user import User
 
 load_dotenv()
 
-BOX_FOLDER_ID = os.getenv("BOX_FOLDER_ID", "")
-PDF_DIRECTORY = Path(__file__).resolve().parents[3] / "pdfs"
+PDF_DIRECTORY = Path(__file__).resolve().parents[2] / "pdfs"
 PDF_TEMPLATES = {
     "vegetated": PDF_DIRECTORY / "vegetated_BMP.pdf",
     "pavement": PDF_DIRECTORY / "pavement_BMP.pdf",
     "other": PDF_DIRECTORY / "other_BMP.pdf",
 }
-ARCGIS_LAYER_URL = os.getenv("ARCGIS_LAYER_URL", "")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    yield
+    await engine.dispose()
 
-app = FastAPI(title="ArcGIS PDF Form API")
+
+app = FastAPI(title="447 Backend", lifespan=lifespan)
 
 origins = [
-    "http://localhost:5173",
+    origin.strip()
+    for origin in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
 ]
 
 app.add_middleware(
@@ -52,12 +53,6 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
-
-
-@app.on_event("startup")
-async def create_auth_tables() -> None:
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
 
 
 class FormData(BaseModel):
@@ -478,72 +473,6 @@ def fill_vegetated_pdf(data: FormData) -> bytes:
     return pdf_bytes
 
 
-#def get_box_client() -> Client:
-    missing = [
-        name
-        for name in [
-            "BOX_CLIENT_ID",
-            "BOX_CLIENT_SECRET",
-            "BOX_ENTERPRISE_ID",
-            "BOX_PUBLIC_KEY_ID",
-            "BOX_PRIVATE_KEY_PASSPHRASE",
-            "BOX_PRIVATE_KEY",
-        ]
-        if not os.getenv(name)
-    ]
-
-    if missing:
-        raise RuntimeError(
-            "Missing Box configuration: " + ", ".join(missing)
-        )
-
-    private_key = os.environ["BOX_PRIVATE_KEY"].replace("\\n", "\n")
-    auth = JWTAuth(
-        client_id=os.environ["BOX_CLIENT_ID"],
-        client_secret=os.environ["BOX_CLIENT_SECRET"],
-        enterprise_id=os.environ["BOX_ENTERPRISE_ID"],
-        jwt_key_id=os.environ["BOX_PUBLIC_KEY_ID"],
-        rsa_private_key_data=private_key,
-        rsa_private_key_passphrase=os.environ[
-            "BOX_PRIVATE_KEY_PASSPHRASE"
-        ],
-    )
-
-    return Client(auth)
-
-
-#def upload_to_box(
- #   pdf_bytes: bytes,
-#    filename: str,
-#) -> dict:
-    """
-    Upload the generated PDF to the configured Box folder.
-    """
-
-    if not BOX_FOLDER_ID:
-        raise RuntimeError("BOX_FOLDER_ID is not configured.")
-
-    try:
-        client = get_box_client()
-        folder = client.folder(BOX_FOLDER_ID)
-
-        uploaded_file = folder.upload_stream(
-            io.BytesIO(pdf_bytes),
-            filename,
-        )
-
-        return {
-            "id": uploaded_file.id,
-            "name": uploaded_file.name,
-        }
-
-    except BoxAPIException as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Box upload failed: {exc}",
-        )
-
-
 def make_pdf_filename(data: FormData) -> str:
     def safe_filename_part(value: str, fallback: str) -> str:
         return re.sub(r"[^A-Za-z0-9._-]+", "-", value).strip("._-") or fallback
@@ -574,19 +503,20 @@ async def generate_filled_pdf(
     )
 
 
-#@app.post("/submit-to-box")
-#async def submit_to_box(
-#    data: FormData, authenticated_user: User = Depends(get_current_user)
-#) -> dict[str, str]:
-    try:
-        pdf_bytes = fill_pdf(data)
-        uploaded_file = upload_to_box(pdf_bytes, make_pdf_filename(data))
-    except FileNotFoundError as error:
-        raise HTTPException(status_code=500, detail=str(error)) from error
-    except RuntimeError as error:
-        raise HTTPException(status_code=500, detail=str(error)) from error
+@app.post("/submit-to-box")
+async def submit_to_box(
+    data: FormData, authenticated_user: User = Depends(get_current_user)
+) -> dict[str, str]:
+    raise HTTPException(
+        status_code=501,
+        detail="Box submission is not enabled on this server.",
+    )
 
-#    return uploaded_file
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    """Liveness check used by uptime monitors."""
+    return {"status": "ok"}
 
 
 
