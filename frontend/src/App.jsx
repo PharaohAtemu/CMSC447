@@ -1492,10 +1492,14 @@ export default function App() {
 
           </>
         ) : (
-          <div className={`step ${activeStep === 1 ? "active" : ""}`}>
+          /*pavement form*/
+          <>
+          <div className={formType === "pavement" ? `step ${activeStep >= 1 && activeStep <= 4 ? "active" : ""}` : `step ${activeStep === 1 ? "active" : ""}`}>
             <h3>{formType === "pavement" ? "Pavement BMP Inspection" : "Green Roof Inspection"}</h3>
             <div className="form-variant-fields" data-form-type={formType}>
               {formType === "pavement" && (
+                <>
+              <div className={`step ${activeStep === 1 ? "active" : ""}`}>
               <div className="checkbox-group-label checkbox-list">
                 <span className="checkbox-group-heading">Pavement</span>
                 <span className="checkbox-group-subheading">Check for</span>
@@ -1540,46 +1544,328 @@ export default function App() {
                   <input type="checkbox" name="drainageCheck" value="turf-landscaped" checked={form.drainageCheck.includes("turf-landscaped")} onChange={updateField} id="turf-landscaped" />
                 </div>
               </div>
+
+                <label>
+                  Observations
+                  <input name="drainageComments" value={form.drainageComments} onChange={updateField} />
+                </label>
+
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-subheading">Verification</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="drainage-verification">Drainage area conforms to plan?</label>
+                    <input type="checkbox" name="drainageVerification" value="conforms-to-plan" checked={form.drainageVerification.includes("conforms-to-plan")} onChange={updateField} id="drainage-verification" />
+                  </div>
+                </div>
+              </div>
+              
+              <div className={`step ${activeStep === 2 ? "active" : ""}`}>
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-heading">Pre-treatment for run-on areas</span>
+                  <span className="checkbox-group-subheading">Practices present</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="gravel">Gravel/Stone Diaphragm</label>
+                    <input type="checkbox" name="preTreatment" value="gravel" checked={form.preTreatment.includes("gravel")} onChange={updateField} id="gravel" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-other">Other</label>
+                    <input type="checkbox" name="preTreatment" value="other" checked={form.preTreatment.includes("other")} onChange={updateField} id="pre-treatment-other" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-none">None</label>
+                    <input type="checkbox" name="preTreatment" value="none" checked={form.preTreatment.includes("none")} onChange={updateField} id="pre-treatment-none" />
+                  </div>
+                </div>
+
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-subheading">Check for</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-sediment">Full of sediment: needs clean-out</label>
+                    <input type="checkbox" name="preTreatmentCheck" value="sediment" checked={form.preTreatmentCheck.includes("sediment")} onChange={updateField} id="pre-treatment-sediment" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-erosion">Erosion</label>
+                    <input type="checkbox" name="preTreatmentCheck" value="erosion" checked={form.preTreatmentCheck.includes("erosion")} onChange={updateField} id="pre-treatment-erosion" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-standing-water">Holding water</label>
+                    <input type="checkbox" name="preTreatmentCheck" value="standing-water" checked={form.preTreatmentCheck.includes("standing-water")} onChange={updateField} id="pre-treatment-standing-water" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-flow">Flow by-passes pre-treatment</label>
+                    <input type="checkbox" name="preTreatmentCheck" value="flow" checked={form.preTreatmentCheck.includes("flow")} onChange={updateField} id="pre-treatment-flow" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="pre-treatment-check-other">Other</label>
+                    <input type="checkbox" name="preTreatmentCheck" value="other" checked={form.preTreatmentCheck.includes("other")} onChange={updateField} id="pre-treatment-check-other" />
+                  </div>
+                </div>
+
+                <label>
+                  Observations
+                  <input name="preTreatmentComments" value={form.preTreatmentComments} onChange={updateField} />
+                </label>
+              </div>
+
+              <div className={`step ${activeStep === 3 ? "active" : ""}`}>
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-heading">Permeable Surface</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="PICP">PICP</label>
+                    <input type="checkbox" name="permableSurface" value="PICP" checked={form.permableSurface.includes("PICP")} onChange={updateField} id="PICP" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="GridPavers">Grid Pavers</label>
+                    <input type="checkbox" name="permableSurface" value="GridPavers" checked={form.permableSurface.includes("GridPavers")} onChange={updateField} id="GridPavers" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="PermeableAsphalt">Permeable Asphalt</label>
+                    <input type="checkbox" name="permableSurface" value="PermeableAsphalt" checked={form.permableSurface.includes("PermeableAsphalt")} onChange={updateField} id="PermeableAsphalt" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="PermeableConcrete">Permeable Concrete</label>
+                    <input type="checkbox" name="permableSurface" value="PermeableConcrete" checked={form.permableSurface.includes("PermeableConcrete")} onChange={updateField} id="PermeableConcrete" />
+                  </div>
+                  <div className="checkbox-option checkbox-option-with-detail">
+                    <label htmlFor="permeable-surface-other">Other</label>
+                    <input type="checkbox" name="permableSurface" value="other" checked={form.permableSurface.includes("other")} onChange={updateField} id="permeable-surface-other" />
+                    <input name="permableSurfaceOther" value={form.permableSurfaceOther} onChange={updateField} aria-label="Other permeable surface details" />
+                  </div>
+                </div>
+
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-subheading">Check for</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="SedimentAccumulation">Sediment Accumulation</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="SedimentAccumulation" checked={form.permableSurfaceCheck.includes("SedimentAccumulation")} onChange={updateField} id="SedimentAccumulation" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="Weeds">Grass/Weeds growing</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="Weeds" checked={form.permableSurfaceCheck.includes("Weeds")} onChange={updateField} id="Weeds" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="StandingWater">Standing Water</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="StandingWater" checked={form.permableSurfaceCheck.includes("StandingWater")} onChange={updateField} id="StandingWater" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="SinkHoles">Sink Holes</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="SinkHoles" checked={form.permableSurfaceCheck.includes("SinkHoles")} onChange={updateField} id="SinkHoles" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="Staining">Staining</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="Staining" checked={form.permableSurfaceCheck.includes("Staining")} onChange={updateField} id="Staining" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="Deterioration">Deterioration of Surface Material</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="Deterioration" checked={form.permableSurfaceCheck.includes("Deterioration")} onChange={updateField} id="Deterioration" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="StructualProblem">Structural Problem</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="StructualProblem" checked={form.permableSurfaceCheck.includes("StructualProblem")} onChange={updateField} id="StructualProblem" />
+                  </div>
+                  <div className="checkbox-option checkbox-option-with-detail">
+                    <label htmlFor="permeable-check-other">Other</label>
+                    <input type="checkbox" name="permableSurfaceCheck" value="other" checked={form.permableSurfaceCheck.includes("other")} onChange={updateField} id="permeable-check-other" />
+                    <input name="permableSurfaceCheckOther" value={form.permableSurfaceCheckOther} onChange={updateField} aria-label="Other permeable surface check details" />
+                  </div>
+                </div>
+
+                <label>
+                  Observations
+                  <input name="permableSurfaceComments" value={form.permableSurfaceComments} onChange={updateField} />
+                </label>
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-subheading">Verification</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="permable-surface-verification">Permeable surface conforms to plan?</label>
+                    <input type="checkbox" name="permableSurfaceVerification" value="conforms-to-plan" checked={form.permableSurfaceVerification.includes("conforms-to-plan")} onChange={updateField} id="permable-surface-verification" />
+                  </div>
+                </div>
+                <label>
+                  If different from plan, note how it is different
+                  <input name="permableSurfaceVerificationDetails" value={form.permableSurfaceVerificationDetails} onChange={updateField} />
+                </label>
+              </div>
+
+                <div className={`step ${activeStep === 4 ? "active" : ""}`}>
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-heading">Overflow/Outlet</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="Underdrain-s">Underdrain(s)</label>
+                    <input type="checkbox" name="overflow" value="Underdrain(s)" checked={form.overflow.includes("Underdrain(s)")} onChange={updateField} id="Underdrain-s" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="OverFlow">Overflow inlet at curb</label>
+                    <input type="checkbox" name="overflow" value="OverFlow" checked={form.overflow.includes("OverFlow")} onChange={updateField} id="OverFlow" />
+                  </div>
+                  <div className="checkbox-option checkbox-option-with-detail">
+                    <label htmlFor="overflow-other">Other</label>
+                    <input type="checkbox" name="overflow" value="Other" checked={form.overflow.includes("Other")} onChange={updateField} id="overflow-other" />
+                    <input name="overflowOther" value={form.overflowOther} onChange={updateField} aria-label="Other overflow/outlet details" />
+                  </div>
+                </div>
+
+                <div className="checkbox-group-label checkbox-list">
+                  <span className="checkbox-group-subheading">Check for</span>
+                  <div className="checkbox-option">
+                    <label htmlFor="Obstruction">Obstruction/Clogging</label>
+                    <input type="checkbox" name="overflowCheck" value="Obstruction" checked={form.overflowCheck.includes("Obstruction")} onChange={updateField} id="Obstruction" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="Bypassing">Flow by-passing pavement surface</label>
+                    <input type="checkbox" name="overflowCheck" value="Bypassing" checked={form.overflowCheck.includes("Bypassing")} onChange={updateField} id="Bypassing" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="NotHighEnough">Not high enough to create storage on pavement surface</label>
+                    <input type="checkbox" name="overflowCheck" value="NotHighEnough" checked={form.overflowCheck.includes("NotHighEnough")} onChange={updateField} id="NotHighEnough" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="Erosion">Erosion</label>
+                    <input type="checkbox" name="overflowCheck" value="Erosion" checked={form.overflowCheck.includes("Erosion")} onChange={updateField} id="Erosion" />
+                  </div>
+                  <div className="checkbox-option">
+                    <label htmlFor="StructualProblem">Structural Problem</label>
+                    <input type="checkbox" name="overflowCheck" value="StructualProblem" checked={form.overflowCheck.includes("StructualProblem")} onChange={updateField} id="StructualProblem" />
+                  </div>
+                  <div className="checkbox-option checkbox-option-with-detail">
+                    <label htmlFor="overflow-check-other">Other</label>
+                    <input type="checkbox" name="overflowCheck" value="other" checked={form.overflowCheck.includes("other")} onChange={updateField} id="overflow-check-other" />
+                    <input name="overflowCheckOther" value={form.overflowCheckOther} onChange={updateField} aria-label="Other overflow/outlet check details" />
+                  </div>
+                </div>
+                </div>
+                </>
+              )}
+              {formType === "other" && (
+                /*Other form*/
+                <>
+                  <div className="checkbox-group-label checkbox-list">
+                    <span className="checkbox-group-heading">Roof Area/Gutters</span>
+                    <span className="checkbox-group-subheading">Check for</span>
+                    <div className="checkbox-option">
+                      <label htmlFor="roof-overhanging-branches">Overhanging branches</label>
+                      <input type="checkbox" name="roofareaCheck" value="overhanging-branches" checked={form.roofareaCheck.includes("overhanging-branches")} onChange={updateField} id="roof-overhanging-branches" />
+                    </div>
+                    <div className="checkbox-option">
+                      <label htmlFor="roof-excessive-debris">Excessive debris</label>
+                      <input type="checkbox" name="roofareaCheck" value="excessive-debris" checked={form.roofareaCheck.includes("excessive-debris")} onChange={updateField} id="roof-excessive-debris" />
+                    </div>
+                    <div className="checkbox-option checkbox-option-with-detail">
+                      <label htmlFor="roof-other">Other</label>
+                      <input type="checkbox" name="roofareaCheck" value="other" checked={form.roofareaCheck.includes("other")} onChange={updateField} id="roof-other" />
+                      <input name="roofareaCheckOther" value={form.roofareaCheckOther} onChange={updateField} aria-label="Other roof area or gutter details" />
+                    </div>
+                  </div>
+                  <label>
+                    Observations
+                    <input name="roofareaComments" value={form.roofareaComments} onChange={updateField} />
+                  </label>
+                  <div className="checkbox-group-label checkbox-list">
+                    <span className="checkbox-option checkbox-option-with-detail">
+                      <label htmlFor="roof-area-conforms">Contributing roof area conforms to plan?</label>
+                      <input type="checkbox" name="roofareaVerification" value="conforms-to-plan" checked={form.roofareaVerification.includes("conforms-to-plan")} onChange={updateField} id="roof-area-conforms" />
+                    </span>
+                    <label htmlFor="roof-area-difference">If different from plan, note how it is different:</label>
+                    <input id="roof-area-difference" name="roofareaVerificationDetails" value={form.roofareaVerificationDetails} onChange={updateField} />
+                  </div>
+                </>
               )}
             </div>
           </div>
+          {formType !== "pavement" && (
+          <div className={`step ${activeStep === 2 ? "active" : ""}`}>
+            <h3>Pre-Treatment</h3>
+            <div className="checkbox-group-label checkbox-list">
+              <span className="checkbox-group-heading">Pre-Treatment Practices</span>
+              {[
+                ["Forebay", "Forebay"],
+                ["GrassFilterStrip", "Grass filter strip"],
+                ["GrassChannel", "Grass channel"],
+                ["StonePad", "Stone pad"],
+                ["Other", "Other"],
+                ["none", "None"],
+              ].map(([value, label]) => (
+                <div className={`checkbox-option${value === "Other" ? " checkbox-option-with-detail" : ""}`} key={value}>
+                  <label htmlFor={`pre-treatment-${value}`}>{label}</label>
+                  <input
+                    type="checkbox"
+                    name="preTreatment"
+                    value={value}
+                    checked={form.preTreatment.includes(value)}
+                    onChange={updateField}
+                    id={`pre-treatment-${value}`}
+                  />
+                  {value === "Other" && (
+                    <input
+                      name="preTreatmentOther"
+                      value={form.preTreatmentOther}
+                      onChange={updateField}
+                      aria-label="Other pre-treatment practice"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="checkbox-group-label checkbox-list">
+              <span className="checkbox-group-subheading">Check for</span>
+              {[
+                ["sediment", "Sediment"],
+                ["erosion", "Erosion"],
+                ["water", "Standing water"],
+                ["flow", "Flow blockage"],
+                ["other", "Other"],
+              ].map(([value, label]) => (
+                <div className="checkbox-option" key={value}>
+                  <label htmlFor={`pre-treatment-check-${value}`}>{label}</label>
+                  <input
+                    type="checkbox"
+                    name="preTreatmentCheck"
+                    value={value}
+                    checked={form.preTreatmentCheck.includes(value)}
+                    onChange={updateField}
+                    id={`pre-treatment-check-${value}`}
+                  />
+                </div>
+              ))}
+            </div>
+            <label>
+              Observations
+              <input name="preTreatmentComments" value={form.preTreatmentComments} onChange={updateField} />
+            </label>
+          </div>
+          )}
+          </>
         )}
 
         <div className={`step ${activeStep === finalStepIndex ? "active" : ""}`}>
 
-            Other
-            <input name = "other"
-            value = {form.other}
-            onChange = {updateField}/>
+            <label>
+              Other
+              <input name="other" value={form.other} onChange={updateField} />
+            </label>
 
             {/*This is what should be in the email?*/}
-            Issues to Refer to Higher Authority: 
-            <input name = "issues"
-            value = {form.issues}
-            onChange = {updateField}/>
-
-            <label className="checkbox-group-label">
-            <span className="checkbox-group-heading">Verification</span>
-            <input type = "checkbox"
-            name = "verification"
-            value = {form.verification}
-            onChange = {updateField} id = "functioningProperly"/> 
-            <label for = "functioningProperly">BMP is Functioning properly and as designed for pollutant removal</label>
-
-             <input type = "checkbox"
-            name = "verification"
-            value = {form.verification}
-            onChange = {updateField} id = "requiresMaintenance"/> 
-            <label for = "requiresMaintenance">BMP requires corrective or preventative maintenance or rehabilitation to maintain
-              its function for pollutant removal. <br/> Actions to be completed within one year: <input name = "verificationDetails" value={form.verificationDetails} onChange={updateField} />
+            <label>
+              Issues to Refer to Higher Authority
+              <input name="issues" value={form.issues} onChange={updateField} />
             </label>
 
-             <input type = "checkbox"
-            name = "verification"
-            value = {form.verification}
-            onChange = {updateField} id = "downgrade"/> 
-            <label for = "downgrade">BMP recommended to be downgraded for pollutant removal.</label>
-            </label>
+            <div className="checkbox-group-label checkbox-list">
+              <span className="checkbox-group-heading">Verification</span>
+              <div className="checkbox-option">
+                <label htmlFor="functioningProperly">BMP is functioning properly and as designed for pollutant removal</label>
+                <input type="checkbox" name="verification" value="functioningProperly" checked={form.verification.includes("functioningProperly")} onChange={updateField} id="functioningProperly" />
+              </div>
+              <div className="checkbox-option checkbox-option-with-detail">
+                <label htmlFor="requiresMaintenance">BMP requires corrective or preventative maintenance or rehabilitation to maintain its function for pollutant removal. Actions to be completed within one year:</label>
+                <input type="checkbox" name="verification" value="requiresMaintenance" checked={form.verification.includes("requiresMaintenance")} onChange={updateField} id="requiresMaintenance" />
+                <input name="verificationDetails" value={form.verificationDetails} onChange={updateField} aria-label="Actions to be completed within one year" />
+              </div>
+              <div className="checkbox-option">
+                <label htmlFor="downgrade">BMP recommended to be downgraded for pollutant removal</label>
+                <input type="checkbox" name="verification" value="downgrade" checked={form.verification.includes("downgrade")} onChange={updateField} id="downgrade" />
+              </div>
+            </div>
         </div>
         
         <div className="button-container">
