@@ -347,32 +347,33 @@ function LoginScreen({ onLogin, onContinueAsGuest }) {
   }
 
   return (
-    <main className="page">
-      <section className="info-panel" aria-label="About UMBC Stormwater Management">
-        <div className="brand"><div className="brand-symbol">U</div><div><span className="brand-name">UMBC</span><span className="brand-sub">FACILITIES MANAGEMENT</span></div></div>
-        <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot"/> FIELD OPERATIONS PORTAL</div><h1>Smarter stormwater management starts here.</h1><p>One secure place to access campus stormwater facilities, inspections, and maintenance workflows.</p><div className="feature"><div className="feature-icon"><Icon name="shield" size={22}/></div><div><strong>Built for the field</strong><span>Designed for facility teams working across campus.</span></div></div></div>
-        <div className="info-footer">UMBC • Stormwater Facility Management</div>
-        <div className="decor decor-one" aria-hidden="true"/><div className="decor decor-two" aria-hidden="true"/>
+    <main className="login-shell">
+      <div className="login-layout">
+      <section className="login-brand-panel" aria-label="About UMBC Stormwater Management">
+        <div className="login-logo-wrap"><img src={logo} alt="UMBC" /></div>
+        <p className="login-kicker">FIELD OPERATIONS PORTAL</p>
+        <h1>Stormwater Facility Inspection</h1>
+        <div className="login-rule" aria-hidden="true" />
+        <p className="login-brand-caption">Campus stormwater facilities, inspections, and maintenance workflows.</p>
       </section>
-      <section className="form-panel">
-        <div className="mobile-brand">UMBC <span> / Facilities Management</span></div>
+      <section className="login-form-panel" aria-label="Sign in">
         <div className="login-card">
           <>
-            <div className="form-kicker">WELCOME BACK</div><h2>Sign in to your account</h2><p className="form-description">Enter your credentials to access the Stormwater Management portal.</p>
-            <form onSubmit={handleSubmit} noValidate>
+            <p className="login-kicker">WELCOME BACK</p><h2>Sign in to your account</h2><p className="login-description">Enter your credentials to access the Stormwater Management portal.</p>
+            <form className="login-form" onSubmit={handleSubmit} noValidate>
                 <label htmlFor="username">Username</label>
                 <input id="username" name="username" autoComplete="username" inputMode="text" placeholder="Enter your username" value={username} onChange={(event) => { setUsername(event.target.value); if (error) setError(''); }} disabled={busy} required />
                 <div className="password-header"><label htmlFor="password">Password</label></div>
-                <div className="password-field"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(''); }} disabled={busy} required /><button type="button" className="visibility-button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}><Icon name={showPassword ? 'eye-off' : 'eye'} /></button></div>
-                {error && <div className="error-box" role="alert">{error}</div>}
-                <button className="primary-button" type="submit" disabled={busy}>{busy ? <><span className="spinner" aria-hidden="true"/> Signing in...</> : <>Sign in <Icon name="arrow" size={19}/></>}</button>
+                <div className="password-control"><input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(event) => { setPassword(event.target.value); if (error) setError(''); }} disabled={busy} required /><button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button></div>
+                {error && <div className="login-error" role="alert">{error}</div>}
+                <button className="login-submit" type="submit" disabled={busy}>{busy ? <><span className="spinner" aria-hidden="true"/> Signing in...</> : <>Sign in <Icon name="arrow" size={19}/></>}</button>
             </form>
-            <div className="security-note"><Icon name="lock" size={16}/> Authorized UMBC Facilities Management personnel only.</div>
-            <button type="button" className="guest-button" onClick={onContinueAsGuest}>Continue as guest</button>
+            <button type="button" className="login-guest" onClick={onContinueAsGuest}>Continue as guest</button>
+            <p className="login-prototype-note">Authorized UMBC Facilities Management personnel only.</p>
           </>
         </div>
-        <div className="form-footer">© {new Date().getFullYear()} UMBC Stormwater Facility Management</div>
       </section>
+      </div>
     </main>
   );
 }
