@@ -26,6 +26,8 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
+    volumes:
+      - ./pdfs:/pdfs:ro
 
 volumes:
   mysql_data:
