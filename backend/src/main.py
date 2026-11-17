@@ -1,3 +1,4 @@
+import base64
 import os
 import re
 import uvicorn
@@ -71,6 +72,7 @@ class FormData(BaseModel):
     InspectorVerification: str = Field(..., min_length=1)
     InspectorCreds: str = Field(..., min_length=1)
     PhotoNum: int = Field(..., ge=0)
+    photos: list[str] = Field(default_factory=list, max_length=20)
     present: bool = False
 
     drainageCheck: list[str] = Field(default_factory=list)
@@ -257,6 +259,42 @@ def fill_pdf(data: FormData) -> bytes:
             fill_other_fields(document, data)
 
         return document.tobytes()
+
+
+def append_photo_pages(pdf_bytes: bytes, photo_data_urls: list[str]) -> bytes:
+    if not photo_data_urls:
+        return pdf_bytes
+
+    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as document:
+        for index, photo_data_url in enumerate(photo_data_urls, start=1):
+            try:
+                header, encoded_image = photo_data_url.split(",", maxsplit=1)
+            except ValueError as error:
+                raise ValueError(f"Photo {index} has an invalid data URL.") from error
+
+            if header not in {"data:image/jpeg;base64", "data:image/png;base64"}:
+                raise ValueError(f"Photo {index} must be a JPEG or PNG image.")
+            if len(encoded_image) > 8_000_000:
+                raise ValueError(f"Photo {index} must be smaller than 6 MB.")
+
+            try:
+                image_bytes = base64.b64decode(encoded_image, validate=True)
+                image = pymupdf.Pixmap(image_bytes)
+            except Exception as error:
+                raise ValueError(f"Photo {index} is not a valid JPEG or PNG image.") from error
+
+            if image.width * image.height > 40_000_000:
+                raise ValueError(f"Photo {index} dimensions are too large.")
+
+            page = document.new_page(width=612, height=792)
+            page.insert_text((36, 42), f"Inspection Photo {index}", fontsize=16)
+            page.insert_image(
+                pymupdf.Rect(36, 68, 576, 756),
+                stream=image_bytes,
+                keep_proportion=True,
+            )
+
+        return document.tobytes(garbage=3, deflate=True)
 
 
 def fill_vegetated_pdf(data: FormData) -> bytes:
@@ -487,9 +525,11 @@ async def generate_filled_pdf(
     data: FormData, authenticated_user: User = Depends(get_current_user)
 ) -> Response:
     try:
-        pdf_bytes = fill_pdf(data)
+        pdf_bytes = append_photo_pages(fill_pdf(data), data.photos)
     except FileNotFoundError as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
     filename = make_pdf_filename(data)
     headers = {"Content-Disposition": f'inline; filename="{filename}"'}

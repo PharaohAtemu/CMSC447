@@ -18,7 +18,8 @@
 }
 
 .step.active {
-  display: block;
+  display: grid;
+  gap: 1rem;
 }
 
 .app-shell {
@@ -564,6 +565,21 @@
   max-width: calc(100vw - 2rem);
 }
 
+.inspection-form .verification-field {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.inspection-form .verification-details {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.inspection-form .checkbox-option-with-detail > .verification-details {
+  grid-column: 2;
+  grid-row: 2;
+}
+
 .inspection-form .checkbox-group-label > label[for="requiresMaintenance"] {
   padding-bottom: 5.5rem;
 }
@@ -606,6 +622,80 @@
   color: #b42318;
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.photo-capture {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.photo-capture video {
+  width: min(100%, 34rem);
+  max-height: 24rem;
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  background: #15232b;
+  object-fit: cover;
+}
+
+.photo-capture-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.photo-capture-controls button,
+.photo-capture-previews button {
+  min-height: 2.5rem;
+  border: 1px solid var(--accent-dark);
+  border-radius: 4px;
+  padding: 0.55rem 0.8rem;
+  color: white;
+  background: var(--accent-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.photo-capture-controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.photo-capture-controls span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.photo-capture-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.photo-capture-previews figure {
+  display: grid;
+  width: min(9rem, 42vw);
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.photo-capture-previews img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.photo-capture-previews button {
+  min-height: 2.1rem;
+  border-color: var(--line);
+  padding: 0.35rem 0.55rem;
+  color: var(--ink);
+  background: white;
+  font-size: 0.85rem;
 }
 
 .validation-errors {
