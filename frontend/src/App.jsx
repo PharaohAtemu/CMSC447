@@ -20,7 +20,7 @@ function getFormType(facilityType) {
     return "pavement";
   }
 
-  if (normalizedType === "green roof") {
+  if (normalizedType === "green roof" || normalizedType == "NonRooftop Disconnection") {
     return "other";
   }
 
@@ -29,7 +29,7 @@ function getFormType(facilityType) {
 
 function readStoredDraft() {
   try {
-    const savedDraft = JSON.parse(localStorage.getItem(INSPECTION_DRAFT_KEY) || "null");
+    const savedDraft = JSON.parse(sessionStorage.getItem(INSPECTION_DRAFT_KEY) || "null");
     return savedDraft && typeof savedDraft === "object"
       ? { ...initialForm, ...savedDraft }
       : initialForm;
@@ -39,7 +39,7 @@ function readStoredDraft() {
 }
 
 function readStoredBoxFolderId() {
-  return localStorage.getItem(BOX_FOLDER_KEY) || "432708652363";
+  return sessionStorage.getItem(BOX_FOLDER_KEY) || "432708652363";
 }
 
 function readAuthSession() {
@@ -474,11 +474,16 @@ export default function App() {
   const stepCount = finalStepIndex + 1;
 
   useEffect(() => {
-    localStorage.setItem(INSPECTION_DRAFT_KEY, JSON.stringify(form));
+    localStorage.removeItem(INSPECTION_DRAFT_KEY);
+    localStorage.removeItem(BOX_FOLDER_KEY);
+  }, []);
+
+  useEffect(() => {
+    sessionStorage.setItem(INSPECTION_DRAFT_KEY, JSON.stringify(form));
   }, [form]);
 
   useEffect(() => {
-    localStorage.setItem(BOX_FOLDER_KEY, boxFolderId);
+    sessionStorage.setItem(BOX_FOLDER_KEY, boxFolderId);
   }, [boxFolderId]);
 
   useEffect(() => {
@@ -582,6 +587,10 @@ export default function App() {
   function signOut() {
     stopCamera();
     sessionStorage.removeItem(AUTH_SESSION_KEY);
+    sessionStorage.removeItem(INSPECTION_DRAFT_KEY);
+    sessionStorage.removeItem(BOX_FOLDER_KEY);
+    setForm(initialForm);
+    setBoxFolderId("432708652363");
     setAuthSession(null);
   }
 
@@ -2480,14 +2489,6 @@ export default function App() {
               <div className="checkbox-option checkbox-option-with-detail">
                 <label htmlFor="requiresMaintenance">BMP requires corrective or preventative maintenance or rehabilitation to maintain its function for pollutant removal. Actions to be completed within one year:</label>
                 <input type="checkbox" name="verification" value="requiresMaintenance" checked={form.verification.includes("requiresMaintenance")} onChange={updateField} id="requiresMaintenance" />
-                <div className="verification-details">
-                  <label htmlFor="verificationDetails">Actions to be completed within one year:</label>
-                  <input id="verificationDetails" name="verificationDetails" value={form.verificationDetails} onChange={updateField} />
-                </div>
-              </div>
-              <div className="checkbox-option">
-                <label htmlFor="downgrade">BMP recommended to be downgraded for pollutant removal</label>
-                <input type="checkbox" name="verification" value="downgrade" checked={form.verification.includes("downgrade")} onChange={updateField} id="downgrade" />
               </div>
             </div>
         </div>
@@ -2508,6 +2509,12 @@ export default function App() {
             disabled={activeStep === stepCount - 1}
           >
             Next
+            </button>
+            <button
+            type = "button"
+            className ="last"
+            onClick={()=>setActiveStep((step) => finalStepIndex)}>
+              Last
             </button>
         </div>
 
