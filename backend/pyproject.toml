@@ -14,6 +14,7 @@ dependencies = [
     "email-validator>=2.3.0",
     "fastapi>=0.148.0",
     "fastapi-cli>=0.0.32",
+    "httpx>=0.28.1",
     "pymupdf>=1.26.0",
     "pydantic-settings>=2.15.0",
     "pyjwt>=2.14.0",

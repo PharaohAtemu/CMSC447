@@ -25,12 +25,14 @@ src/
 │   ├── base.py           # declarative Base
 │   └── session.py        # async engine + get_db()
 ├── models/
-│   └── user.py           # User ORM model + AccessLevel enum
+│   ├── user.py           # User ORM model + AccessLevel enum
+|   └── box_connection.py #
 ├── schemas/
 │   ├── user.py            # UserCreate / UserRead
 │   └── token.py           # Token / TokenPayload / RefreshRequest
 └── services/
-    └── auth_service.py    # DB lookups, user creation, credential checks
+    ├── auth_service.py    # DB lookups, user creation, credential checks
+    └── box_oauth.py       # OAuth 2.0 for Box connection
 ```
 
 ## Setup (all of the following should be done in the backend folder unless specified otherwise)

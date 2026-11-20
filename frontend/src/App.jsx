@@ -5,6 +5,8 @@ import logo from '../components/UMBClogo.png'
 
 const API_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 const AUTH_SESSION_KEY = "stormwater-auth-session";
+const INSPECTION_DRAFT_KEY = "stormwater-inspection-draft";
+const BOX_FOLDER_KEY = "stormwater-box-folder-id";
 const inspectionDate = new Date().toLocaleDateString();
 const PAVEMENT_FACILITY_TYPES = new Set([
   "impervious area elimination",
@@ -23,6 +25,21 @@ function getFormType(facilityType) {
   }
 
   return "vegetated";
+}
+
+function readStoredDraft() {
+  try {
+    const savedDraft = JSON.parse(localStorage.getItem(INSPECTION_DRAFT_KEY) || "null");
+    return savedDraft && typeof savedDraft === "object"
+      ? { ...initialForm, ...savedDraft }
+      : initialForm;
+  } catch {
+    return initialForm;
+  }
+}
+
+function readStoredBoxFolderId() {
+  return localStorage.getItem(BOX_FOLDER_KEY) || "432708652363";
 }
 
 function readAuthSession() {
@@ -432,12 +449,15 @@ function LoginScreen({ onLogin, onContinueAsGuest }) {
 
 export default function App() {
   const [authSession, setAuthSession] = useState(readAuthSession);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(readStoredDraft);
   const [activeStep, setActiveStep] = useState(0);
   const [previewUrl, setPreviewUrl] = useState("");
   const [pdfFilename, setPdfFilename] = useState("");
   const [loading, setLoading] = useState(false);
   const [boxSubmitting, setBoxSubmitting] = useState(false);
+  const [boxConnected, setBoxConnected] = useState(false);
+  const [boxConnecting, setBoxConnecting] = useState(false);
+  const [boxFolderId, setBoxFolderId] = useState(readStoredBoxFolderId);
   const [message, setMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [photos, setPhotos] = useState([]);
@@ -454,11 +474,64 @@ export default function App() {
   const stepCount = finalStepIndex + 1;
 
   useEffect(() => {
+    localStorage.setItem(INSPECTION_DRAFT_KEY, JSON.stringify(form));
+  }, [form]);
+
+  useEffect(() => {
+    localStorage.setItem(BOX_FOLDER_KEY, boxFolderId);
+  }, [boxFolderId]);
+
+  useEffect(() => {
     if (cameraActive && videoRef.current && cameraStreamRef.current) {
       videoRef.current.srcObject = cameraStreamRef.current;
       videoRef.current.play().catch(() => {});
     }
   }, [cameraActive]);
+
+  useEffect(() => {
+    if (!authSession?.access_token) {
+      return;
+    }
+
+    authenticatedFetch("/box/status")
+      .then((response) => response.json())
+      .then((result) => setBoxConnected(Boolean(result.connected)))
+      .catch(() => setBoxConnected(false));
+
+    const boxResult = new URLSearchParams(window.location.search);
+    const code = boxResult.get("code");
+    const state = boxResult.get("state");
+
+    if (window.location.pathname === "/box/callback" && boxResult.get("error")) {
+      setMessage(`Box connection failed: ${boxResult.get("error_description") || boxResult.get("error")}`);
+      window.history.replaceState({}, "", `/${window.location.hash}`);
+    } else if (window.location.pathname === "/box/callback" && code && state) {
+      authenticatedFetch("/box/callback/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, state }),
+      })
+        .then(async (response) => {
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(result.detail || "Unable to complete the Box connection.");
+          }
+          setBoxConnected(true);
+          setMessage("Box account connected.");
+        })
+        .catch((error) => setMessage(`Box connection failed: ${error.message}`))
+        .finally(() => {
+          window.history.replaceState({}, "", `/${window.location.hash}`);
+        });
+    } else if (boxResult.get("box") === "connected") {
+      setBoxConnected(true);
+      setMessage("Box account connected.");
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    } else if (boxResult.get("box") === "error") {
+      setMessage(`Box connection failed: ${boxResult.get("reason") || "Authorization was not completed."}`);
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    }
+  }, [authSession]);
 
   useEffect(() => () => {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -517,7 +590,7 @@ export default function App() {
     setAuthSession(session);
   }
 
-  async function authenticatedFetch(path, options) {
+  async function authenticatedFetch(path, options = {}) {
     if (!authSession?.access_token) {
       throw new Error("Sign in with an account to use this feature.");
     }
@@ -792,6 +865,42 @@ export default function App() {
     }
   }
 
+  async function connectBox() {
+    setBoxConnecting(true);
+    setMessage("");
+
+    try {
+      const response = await authenticatedFetch("/box/authorize");
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.detail || "Unable to start Box authorization.");
+      }
+      window.location.assign(result.url);
+    } catch (error) {
+      setMessage(error.message);
+      setBoxConnecting(false);
+    }
+  }
+
+  async function disconnectBox() {
+    setBoxConnecting(true);
+    setMessage("");
+
+    try {
+      const response = await authenticatedFetch("/box/connection", { method: "DELETE" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.detail || "Unable to disconnect Box.");
+      }
+      setBoxConnected(false);
+      setMessage("Box account disconnected.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBoxConnecting(false);
+    }
+  }
+
   async function submitToBox() {
     if (!isVegetatedForm) {
       setMessage("Box submission for this form has not been configured yet.");
@@ -807,7 +916,7 @@ export default function App() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ...prepareRequestData(), photos }),
+        body: JSON.stringify({ ...prepareRequestData(), photos, boxFolderId }),
       });
       const result = await response.json().catch(() => ({}));
 
@@ -2404,12 +2513,46 @@ export default function App() {
 
           <h2 id="check-pdf">3. Check PDF, Download, or Submit to Box</h2>
 
+        <div className="box-destination">
+          <label htmlFor="boxFolderId">Box destination folder ID</label>
+          <input
+            id="boxFolderId"
+            name="boxFolderId"
+            type="text"
+            value={boxFolderId}
+            onChange={(event) => setBoxFolderId(event.target.value)}
+            placeholder="Enter Box folder ID"
+            disabled={isGuest}
+          />
+        </div>
+
+        <div className="box-account">
+          <span className={boxConnected ? "box-status connected" : "box-status"}>
+            {boxConnected ? "Box connected" : "Box not connected"}
+          </span>
+          <button
+            type="button"
+            onClick={boxConnected ? disconnectBox : connectBox}
+            disabled={isGuest || boxConnecting}
+          >
+            {boxConnecting
+              ? "Please wait..."
+              : boxConnected
+                ? "Disconnect Box"
+                : "Connect Box"}
+          </button>
+        </div>
+
         <div className="form-actions">
           <button type="submit" disabled={loading || isGuest}>
             {loading ? "Generating..." : "Generate PDF Preview"}
           </button>
 
-          <button type="button" onClick={submitToBox} disabled={loading || boxSubmitting || isGuest}>
+          <button
+            type="button"
+            onClick={submitToBox}
+            disabled={loading || boxSubmitting || isGuest || !boxConnected}
+          >
             {boxSubmitting ? "Uploading..." : "Submit to Box"}
           </button>
         </div>

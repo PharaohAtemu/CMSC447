@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import re
 import uvicorn
@@ -7,6 +8,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
+import httpx
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -14,10 +16,13 @@ from pydantic import BaseModel, Field
 import pymupdf
 
 from src.api.auth import router as auth_router
+from src.api.box import router as box_router
 from src.api.deps import get_current_user
+from src.core.config import settings
 from src.db.base import Base
 from src.db.session import engine
 from src.models.user import User
+from src.models import box_connection  # noqa: F401
 
 
 load_dotenv()
@@ -54,6 +59,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(box_router)
 
 
 class FormData(BaseModel):
@@ -73,6 +79,7 @@ class FormData(BaseModel):
     InspectorCreds: str = Field(..., min_length=1)
     PhotoNum: int = Field(..., ge=0)
     photos: list[str] = Field(default_factory=list, max_length=20)
+    boxFolderId: str = ""
     present: bool = False
 
     drainageCheck: list[str] = Field(default_factory=list)
@@ -547,10 +554,54 @@ async def generate_filled_pdf(
 async def submit_to_box(
     data: FormData, authenticated_user: User = Depends(get_current_user)
 ) -> dict[str, str]:
-    raise HTTPException(
-        status_code=501,
-        detail="Box submission is not enabled on this server.",
-    )
+    from src.services.box_oauth import get_box_access_token
+
+    access_token = await get_box_access_token(authenticated_user.id)
+    folder_id = data.boxFolderId.strip() or settings.BOX_FOLDER_ID.strip()
+
+    if not access_token:
+        raise HTTPException(
+            status_code=401,
+            detail="Connect your Box account before submitting inspections.",
+        )
+    if not folder_id:
+        raise HTTPException(
+            status_code=422,
+            detail="Enter a Box destination folder ID.",
+        )
+
+    try:
+        pdf_bytes = append_photo_pages(fill_pdf(data), data.photos)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    filename = make_pdf_filename(data)
+    attributes = json.dumps({
+        "name": filename,
+        "parent": {"id": folder_id},
+    })
+
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.post(
+                "https://upload.box.com/api/2.0/files/content",
+                headers={"Authorization": f"Bearer {access_token}"},
+                files={
+                    "attributes": (None, attributes, "application/json"),
+                    "file": (filename, pdf_bytes, "application/pdf"),
+                },
+            )
+    except httpx.RequestError as error:
+        raise HTTPException(status_code=502, detail=f"Unable to reach Box: {error}") from error
+
+    if response.is_error:
+        detail = response.text.strip() or "Box rejected the upload."
+        raise HTTPException(status_code=response.status_code, detail=detail)
+
+    uploaded = response.json()["entries"][0]
+    return {"name": uploaded.get("name", filename)}
 
 
 @app.get("/health")
