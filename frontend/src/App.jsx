@@ -754,7 +754,7 @@ export default function App() {
       BMPName: location.FacilityName ?? current.BMPName,
       drainageArea: location.DrainageArea == null ? "" : String(location.DrainageArea),
       BMPNumber: location.BMPNumber == null ? "" : String(location.BMPNumber),
-      siteAddress: String(location.latitude +", "+location.longitude),
+      siteAddress: "1000 Hilltop Cir Baltimore, MD 21250 United States",
       dateOfInspection: inspectionDate,
     }));
   }, []);
@@ -779,21 +779,10 @@ export default function App() {
       formType,
       FacilityType: form.FacilityType,
       latitude: form.latitude ?? null,
-      longitude: form.longitude ?? null,
     };
-
-    for (const coordinate of ["latitude", "longitude"]) {
-      if (requestData[coordinate] === "") {
-        requestData[coordinate] = null;
-      }
-    }
 
     if (requestData.BMPNumber === "") {
       requestData.BMPNumber = null;
-    }
-
-    if (formType === "pavement") {
-      requestData.preTreatmentVerification = form.preTreatmentVerification;
     }
 
     for (const field of ["verification", ...checkboxArrayFieldsByType[formType]]) {
@@ -851,10 +840,6 @@ export default function App() {
         throw new Error(error.detail || "Unable to generate the PDF.");
       }
 
-      if (response.headers.get("X-Inspection-Failed") === "true") {
-        window.alert(`Site ${requestData.BMPNumber} requires maintenance to the ${requestData.issues.trim()}. 
-        This site was inspected on ${inspectionDate}.`);
-      }
 
       const pdfBlob = await response.blob();
       const filename = getPdfFilename(requestData);
@@ -916,6 +901,44 @@ export default function App() {
       return;
     }
 
+    const requestData = prepareRequestData();
+    const requiresMaintenance = Array.isArray(requestData.verification)
+      && requestData.verification.includes("requiresMaintenance");
+
+    if (requiresMaintenance) {
+      const confirmed = window.confirm(
+        `BMP has been flagged for maintenance.\n\n` +
+        `Continue and enter the maintenance issue for work control before sending the form to Box.`
+      );
+
+      if (!confirmed) {
+        setMessage("Box submission canceled.");
+        return;
+      }
+
+      const maintenanceIssue = window.prompt(
+        "Enter the maintenance issue that will be sent to work control:",
+        requestData.verificationDetails?.trim() || "",
+      );
+
+      if (maintenanceIssue === null) {
+        setMessage("Box submission canceled.");
+        return;
+      }
+
+      const trimmedMaintenanceIssue = maintenanceIssue.trim();
+      if (!trimmedMaintenanceIssue) {
+        setMessage("A maintenance issue is required before submitting to Box.");
+        return;
+      }
+
+      requestData.verificationDetails = trimmedMaintenanceIssue;
+      setForm((current) => ({
+        ...current,
+        verificationDetails: trimmedMaintenanceIssue,
+      }));
+    }
+
     setBoxSubmitting(true);
     setMessage("");
 
@@ -925,7 +948,7 @@ export default function App() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ...prepareRequestData(), photos, boxFolderId }),
+        body: JSON.stringify({ ...requestData, photos, boxFolderId }),
       });
       const result = await response.json().catch(() => ({}));
 
@@ -933,7 +956,13 @@ export default function App() {
         throw new Error(result.detail || "Unable to upload the PDF to Box.");
       }
 
-      setMessage(`${result.name} uploaded to Box.`);
+      if (result.emailSent) {
+        setMessage(`${result.name} uploaded to Box and the maintenance email was sent.`);
+      } else if (result.emailError) {
+        setMessage(`${result.name} uploaded to Box. ${result.emailError}`);
+      } else {
+        setMessage(`${result.name} uploaded to Box.`);
+      }
     } catch (error) {
       setMessage(error.message);
     } finally {

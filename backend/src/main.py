@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import os
 import re
 import uvicorn
@@ -23,9 +24,16 @@ from src.db.base import Base
 from src.db.session import engine
 from src.models.user import User
 from src.models import box_connection  # noqa: F401
+from src.services.maintenance_email import (
+    MaintenanceEmailError,
+    send_maintenance_email,
+)
+from starlette.concurrency import run_in_threadpool
 
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 PDF_DIRECTORY = Path(__file__).resolve().parents[2] / "pdfs"
 PDF_TEMPLATES = {
@@ -73,7 +81,7 @@ class FormData(BaseModel):
     InspectionType: str = Field(..., min_length=1)
     BMPType: str = Field(..., min_length=1)
     ServiceDate: str = Field(..., min_length=1)
-    siteAddress: str = Field(..., min_length=1)
+    siteAddress: str = "1000 Hilltop Cir Baltimore, MD 21250 United States"
     drainageArea: str = ""
     InspectorVerification: str = Field(..., min_length=1)
     InspectorCreds: str = Field(..., min_length=1)
@@ -145,21 +153,10 @@ class FormData(BaseModel):
     verificationDetails: str = ""
 
 
-    latitude: Optional[float] = Field(
-        default=None,
-        ge=-90,
-        le=90,
-    )
-
-    longitude: Optional[float] = Field(
-        default=None,
-        ge=-180,
-        le=180,
-    )
 
 
 def failed_inspection(data: FormData) -> bool:
-    return bool(data.issues.strip())
+    return "requiresMaintenance" in data.verification
 
 def draw_checkbox(page: pymupdf.Page, x: float, y: float) -> None:
     """Draw a check mark whose upper-left position is x, y."""
@@ -177,78 +174,7 @@ def draw_checkbox(page: pymupdf.Page, x: float, y: float) -> None:
     )
 
 
-GENERAL_TEXT_FIELD_POSITIONS = {
-    "dateOfInspection": (0, 135, 100),
-    "BMPName": (0, 360, 114),
-    "BMPNumber": (0, 640, 100),
-    "ServiceDate": (0, 192, 194),
-    "siteAddress": (0, 400, 192),
-    "InspectorVerification": (0, 156, 232),
-    "InspectorCreds": (0, 452, 232),
-    "PhotoNum": (0, 156, 266),
-    "other": (2, 180, 158),
-    "issues": (2, 180, 194),
-    "SWMTrackingNumber": None,
-    "MDESFNumber": None,
-    "UMBCPRFNumber": None,
-    "drainageArea": None,
-}
-
-
-def fill_general_fields(document: pymupdf.Document, data: FormData) -> None:
-    for field_name, position in GENERAL_TEXT_FIELD_POSITIONS.items():
-        if position is None:
-            continue
-
-        page_index, x, y = position
-        if data.formType == "pavement" and field_name in {"other", "issues"}:
-            page_index = 1
-
-        if page_index >= len(document):
-            continue
-
-        value = getattr(data, field_name)
-        document[page_index].insert_text((x, y), str(value or ""), fontsize=12)
-
-    page = document[0]
-    if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
-        draw_checkbox(page, 146, 120)
-    elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
-        draw_checkbox(page, 400, 120)
-
-    bmp_type_positions = {
-        "Stormwater Retrofit": (116, 156),
-        "New LID Practice": (260, 156),
-        "Old Stormwater Practice": (368, 156),
-        "Homeowner BMP": (524, 156),
-    }
-    if data.BMPType in bmp_type_positions:
-        draw_checkbox(page, *bmp_type_positions[data.BMPType])
-
-    draw_checkbox(page, 436 if data.present else 508, 254)
-
-    verification_page_index = 1 if data.formType == "pavement" else 2
-    if verification_page_index >= len(document):
-        return
-
-    verification_page = document[verification_page_index]
-    if "functioningProperly" in data.verification:
-        draw_checkbox(verification_page, 184, 236)
-    elif "requiresMaintenance" in data.verification:
-        draw_checkbox(verification_page, 184, 264)
-        verification_page.insert_text((184, 300), str(data.verificationDetails), fontsize=12)
-    elif "downgrade" in data.verification:
-        draw_checkbox(verification_page, 184, 360)
-
-
-def fill_pavement_fields(document: pymupdf.Document, data: FormData) -> None:
-    return
-
-
-def fill_other_fields(document: pymupdf.Document, data: FormData) -> None:
-    return
-
-
+#gets the template and calls the specific form fill function
 def fill_pdf(data: FormData) -> bytes:
     template = PDF_TEMPLATES[data.formType]
     if not template.exists():
@@ -258,7 +184,6 @@ def fill_pdf(data: FormData) -> bytes:
         return fill_vegetated_pdf(data)
 
     with pymupdf.open(str(template)) as document:
-        fill_general_fields(document, data)
 
         if data.formType == "pavement":
             fill_pavement_fields(document, data)
@@ -267,7 +192,7 @@ def fill_pdf(data: FormData) -> bytes:
 
         return document.tobytes()
 
-
+#appends photos to the end of pdf
 def append_photo_pages(pdf_bytes: bytes, photo_data_urls: list[str]) -> bytes:
     if not photo_data_urls:
         return pdf_bytes
@@ -303,7 +228,107 @@ def append_photo_pages(pdf_bytes: bytes, photo_data_urls: list[str]) -> bytes:
 
         return document.tobytes(garbage=3, deflate=True)
 
+#fills out the other form fields
+def fill_other_fields(document: pymupdf.Document, data: FormData) -> None:
+         
+    page = document[0]
+    page2 = document[1]
+    page3 = document[2]
 
+    #first page text
+    page.insert_text((135, 78), str(data.dateOfInspection), fontsize=12)
+    page.insert_text((360, 96), str(data.BMPName), fontsize=12)
+    page.insert_text((640, 78), str(data.BMPNumber or ""), fontsize=12)
+    page.insert_text((192, 168), str(data.ServiceDate), fontsize=12)
+    page.insert_text((400, 168), str(data.siteAddress), fontsize=12)
+    page.insert_text((156, 210), str(data.InspectorVerification), fontsize=12)
+    page.insert_text((452, 210), str(data.InspectorCreds), fontsize=12)
+    page.insert_text((156, 240), str(data.PhotoNum or ""), fontsize=12)
+    
+    #third page text
+    page3.insert_text((180, 350), str(data.issues), fontsize=12)
+         
+    #checkboxes
+    #first page checkboxes
+    if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
+        draw_checkbox(page, 146, 100)
+    elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
+        draw_checkbox(page, 400, 100)
+
+    if data.BMPType == "Stormwater Retrofit":
+        draw_checkbox(page, 116, 134)
+    elif data.BMPType == "New LID Practice":
+        draw_checkbox(page, 260, 134)
+    elif data.BMPType == "Old Stormwater Practice":
+        draw_checkbox(page, 368, 134)
+    elif data.BMPType == "Homeowner BMP":
+        draw_checkbox(page, 524, 134)
+
+    if data.present:
+        draw_checkbox(page, 436, 233)
+    else:
+        draw_checkbox(page, 508, 232)
+
+
+    #page 3 checkboxes
+    if "functioningProperly" in data.verification:
+        draw_checkbox(page3, 190, 140)
+    elif "requiresMaintenance" in data.verification:
+        draw_checkbox(page3, 190, 170)
+        page3.insert_text((190, 200), str(data.verificationDetails), fontsize=12)
+  
+
+#fills out the pavement form fields
+def fill_pavement_fields(document: pymupdf.Document, data: FormData) -> None:
+    page = document[0]
+    page2 = document[1]
+
+    #text
+    #first page text
+    page.insert_text((135, 78), str(data.dateOfInspection), fontsize=12)
+    page.insert_text((360, 96), str(data.BMPName), fontsize=12)
+    page.insert_text((640, 78), str(data.BMPNumber or ""), fontsize=12)
+    page.insert_text((192, 168), str(data.ServiceDate), fontsize=12)
+    page.insert_text((400, 168), str(data.siteAddress), fontsize=12)
+    page.insert_text((156, 210), str(data.InspectorVerification), fontsize=12)
+    page.insert_text((452, 210), str(data.InspectorCreds), fontsize=12)
+    page.insert_text((156, 240), str(data.PhotoNum or ""), fontsize=12)
+
+    #second page text
+    page2.insert_text((340, 320), str(data.other), fontsize=12)
+    page2.insert_text((180, 350), str(data.issues), fontsize=12)
+
+
+    #checkboxes
+    #first page checkboxes
+    if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
+        draw_checkbox(page, 146, 100)
+    elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
+        draw_checkbox(page, 400, 100)
+
+    if data.BMPType == "Stormwater Retrofit":
+        draw_checkbox(page, 116, 134)
+    elif data.BMPType == "New LID Practice":
+        draw_checkbox(page, 260, 134)
+    elif data.BMPType == "Old Stormwater Practice":
+        draw_checkbox(page, 368, 134)
+    elif data.BMPType == "Homeowner BMP":
+        draw_checkbox(page, 524, 134)
+
+    if data.present:
+        draw_checkbox(page, 436, 233)
+    else:
+        draw_checkbox(page, 508, 232)
+
+
+    #page 2 checkboxes
+    if "functioningProperly" in data.verification:
+        draw_checkbox(page2, 184, 380)
+    elif "requiresMaintenance" in data.verification:
+        draw_checkbox(page2, 184, 410)
+        page2.insert_text((184, 440), str(data.verificationDetails), fontsize=12)
+
+#fills out the vegetated form fields
 def fill_vegetated_pdf(data: FormData) -> bytes:
     template = PDF_TEMPLATES["vegetated"]
     if not template.exists():
@@ -313,14 +338,21 @@ def fill_vegetated_pdf(data: FormData) -> bytes:
         page = document[0]
         page2 = document[1]
         page3 = document[2]
-        fill_general_fields(document, data)
 
         #first page text
+        page.insert_text((135, 100), str(data.dateOfInspection), fontsize=12)
+        page.insert_text((360, 114), str(data.BMPName), fontsize=12)
+        page.insert_text((640, 100), str(data.BMPNumber or ""), fontsize=12)
+        page.insert_text((192,194), str(data.ServiceDate), fontsize=12)
+        page.insert_text((400, 192), str(data.siteAddress), fontsize=12)
+        page.insert_text((156, 232), str(data.InspectorVerification), fontsize=12)
+        page.insert_text((452, 232), str(data.InspectorCreds), fontsize=12)
+        page.insert_text((156, 266), str(data.PhotoNum or ""), fontsize=12)
         page.insert_text((340, 318), str(data.drainageComments), fontsize=12)
         page.insert_text((540, 354), str(data.drainageVerificationDetails), fontsize=12)
         page.insert_text((340, 410), str(data.inletsComments), fontsize=12)
         page.insert_text((540, 410), str(data.inletsVerification), fontsize=12)
-        
+
 
         #second page text
         page2.insert_text((340, 66), str(data.preTreatmentComments), fontsize=12)
@@ -335,9 +367,30 @@ def fill_vegetated_pdf(data: FormData) -> bytes:
 
         #third page text
         page3.insert_text((340, 66), str(data.outletsComments), fontsize=12)
+        page3.insert_text((180, 158), str(data.other), fontsize=12)
+        page3.insert_text((180, 194), str(data.issues), fontsize=12)
 
         #All of the checkboxes are here
         #first page checkboxes
+        if data.InspectionType == "Verification 1st Inspection for Permit Cycle":
+            draw_checkbox(page, 146, 120)
+        elif data.InspectionType == "Verification Re-Inspection To Confirm Corrective Actions":
+            draw_checkbox(page, 400, 120)
+
+        if data.BMPType == "Stormwater Retrofit":
+            draw_checkbox(page, 116, 156)
+        elif data.BMPType == "New LID Practice":
+            draw_checkbox(page, 260, 156)
+        elif data.BMPType == "Old Stormwater Practice":
+            draw_checkbox(page, 368, 156)
+        elif data.BMPType == "Homeowner BMP":
+            draw_checkbox(page, 524, 156)
+
+        if data.present == True:
+            draw_checkbox(page, 436, 254)
+        elif data.present == False:
+            draw_checkbox(page, 508, 254)
+
         if "erosion" in data.drainageCheck:
             draw_checkbox(page, 168, 306)
         if "sediment" in data.drainageCheck:
@@ -513,10 +566,15 @@ def fill_vegetated_pdf(data: FormData) -> bytes:
             draw_checkbox(page3, 168, 132)
             page3.insert_text((220, 138), str(data.outletsCheckOther), fontsize=12)
 
+        if "functioningProperly" in data.verification:
+            draw_checkbox(page3, 184, 236)
+        elif "requiresMaintenance" in data.verification:
+            draw_checkbox(page3, 184, 264)
+            page3.insert_text((184, 300), str(data.verificationDetails), fontsize=12)
+
         pdf_bytes = document.tobytes(garbage=0, deflate=False)
 
     return pdf_bytes
-
 
 def make_pdf_filename(data: FormData) -> str:
     def safe_filename_part(value: str, fallback: str) -> str:
@@ -553,8 +611,15 @@ async def generate_filled_pdf(
 @app.post("/submit-to-box")
 async def submit_to_box(
     data: FormData, authenticated_user: User = Depends(get_current_user)
-) -> dict[str, str]:
+) -> dict[str, str | bool]:
     from src.services.box_oauth import get_box_access_token
+
+    requires_maintenance = "requiresMaintenance" in data.verification
+    if requires_maintenance and not data.verificationDetails.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="Enter the maintenance issue before submitting to Box.",
+        )
 
     access_token = await get_box_access_token(authenticated_user.id)
     folder_id = data.boxFolderId.strip() or settings.BOX_FOLDER_ID.strip()
@@ -601,7 +666,32 @@ async def submit_to_box(
         raise HTTPException(status_code=response.status_code, detail=detail)
 
     uploaded = response.json()["entries"][0]
-    return {"name": uploaded.get("name", filename)}
+    result: dict[str, str | bool] = {
+        "name": uploaded.get("name", filename),
+        "emailSent": False,
+    }
+
+    if requires_maintenance:
+        try:
+            await run_in_threadpool(
+                send_maintenance_email,
+                data.BMPName,
+                data.BMPNumber or "",
+                data.dateOfInspection,
+                data.verificationDetails.strip(),
+            )
+            result["emailSent"] = True
+        except MaintenanceEmailError:
+            logger.exception(
+                "Maintenance email failed after Box upload for BMP %s.",
+                data.BMPNumber or "unknown",
+            )
+            result["emailError"] = (
+                "The PDF was uploaded to Box, but the maintenance email could not "
+                "be sent. Please contact an administrator."
+            )
+
+    return result
 
 
 @app.get("/health")

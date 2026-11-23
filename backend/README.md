@@ -51,6 +51,12 @@ src/
 7. run `docker compose up`
 8. Interactive docs: `http://localhost:8000/docs`
 
+## Maintenance email notifications
+
+After a maintenance-required inspection is successfully uploaded to Box, the backend sends a notification to `MAINTENANCE_EMAIL_TO`.
+
+The backend uses STARTTLS. If the Box upload succeeds but email delivery fails, the response reports the partial success so the user does not mistake it for a failed upload.
+
 ## Dependencies
 `fastapi uvicorn[standard] "sqlalchemy[asyncio]" asyncmy pydantic-settings bcrypt pyjwt python-multipart email-validator`
 
