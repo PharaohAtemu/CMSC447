@@ -85,7 +85,7 @@ class FormData(BaseModel):
     drainageArea: str = ""
     InspectorVerification: str = Field(..., min_length=1)
     InspectorCreds: str = Field(..., min_length=1)
-    PhotoNum: int = Field(..., ge=0)
+    PhotoNum: int = Field(default=0, ge=0)
     photos: list[str] = Field(default_factory=list, max_length=20)
     boxFolderId: str = ""
     present: bool = False

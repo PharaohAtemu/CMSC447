@@ -111,7 +111,7 @@ const generalBMPForm = {
   siteAddress: "",
   InspectorVerification: "",
   InspectorCreds: "",
-  PhotoNum: "",
+  PhotoNum: 0,
   present: false,
   drainageArea: "",
   other: "",
@@ -779,6 +779,7 @@ export default function App() {
       formType,
       FacilityType: form.FacilityType,
       latitude: form.latitude ?? null,
+      PhotoNum: photos.length,
     };
 
     if (requestData.BMPNumber === "") {
@@ -896,11 +897,6 @@ export default function App() {
   }
 
   async function submitToBox() {
-    if (!isVegetatedForm) {
-      setMessage("Box submission for this form has not been configured yet.");
-      return;
-    }
-
     const requestData = prepareRequestData();
     const requiresMaintenance = Array.isArray(requestData.verification)
       && requestData.verification.includes("requiresMaintenance");
@@ -1117,24 +1113,7 @@ export default function App() {
           />
         </label>
 
-        <label>
-          Photo Number
-          <input
-            type="number"
-            name="PhotoNum"
-            value={form.PhotoNum}
-            onChange={updateField}
-            required
-            aria-invalid={Boolean(fieldErrors.PhotoNum)}
-            aria-describedby={fieldErrors.PhotoNum ? "PhotoNum-error" : undefined}
-          />
-          {fieldErrors.PhotoNum && (
-            <span id="PhotoNum-error" className="field-error">
-              {fieldErrors.PhotoNum}
-            </span>
-          )}
-
-        </label>
+        
         <div className="photo-capture">
             {cameraActive && <video ref={videoRef} autoPlay playsInline aria-label="Camera preview" />}
             <div className="photo-capture-controls">
