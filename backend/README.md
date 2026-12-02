@@ -25,12 +25,14 @@ src/
 │   ├── base.py           # declarative Base
 │   └── session.py        # async engine + get_db()
 ├── models/
-│   └── user.py           # User ORM model + AccessLevel enum
+│   ├── user.py           # User ORM model + AccessLevel enum
+|   └── box_connection.py #
 ├── schemas/
 │   ├── user.py            # UserCreate / UserRead
 │   └── token.py           # Token / TokenPayload / RefreshRequest
 └── services/
-    └── auth_service.py    # DB lookups, user creation, credential checks
+    ├── auth_service.py    # DB lookups, user creation, credential checks
+    └── box_oauth.py       # OAuth 2.0 for Box connection
 ```
 
 ## Setup (all of the following should be done in the backend folder unless specified otherwise)
@@ -48,6 +50,12 @@ src/
 6. go to project root (../), copy `env.example` to `.env` and fill it out. (the instruction 7 should be run in project root as well)
 7. run `docker compose up`
 8. Interactive docs: `http://localhost:8000/docs`
+
+## Maintenance email notifications
+
+After a maintenance-required inspection is successfully uploaded to Box, the backend sends a notification to `MAINTENANCE_EMAIL_TO`.
+
+The backend uses STARTTLS. If the Box upload succeeds but email delivery fails, the response reports the partial success so the user does not mistake it for a failed upload.
 
 ## Dependencies
 `fastapi uvicorn[standard] "sqlalchemy[asyncio]" asyncmy pydantic-settings bcrypt pyjwt python-multipart email-validator`

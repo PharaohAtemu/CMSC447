@@ -36,6 +36,22 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    # --- Box OAuth 2.0 ---------------------------------------------
+    BOX_CLIENT_ID: str = ""
+    BOX_CLIENT_SECRET: str = ""
+    BOX_REDIRECT_URI: str = "http://localhost:5173/box/callback"
+    BOX_TOKEN_ENCRYPTION_KEY: str = ""
+    BOX_FOLDER_ID: str = ""
+    FRONTEND_URL: str = "http://localhost:5173"
+
+    # --- Maintenance email ------------------------------------------
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    MAINTENANCE_EMAIL_TO: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:
