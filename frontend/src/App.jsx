@@ -587,14 +587,35 @@ export default function App() {
   function signOut() {
     stopCamera();
     sessionStorage.removeItem(AUTH_SESSION_KEY);
-    sessionStorage.removeItem(INSPECTION_DRAFT_KEY);
-    sessionStorage.removeItem(BOX_FOLDER_KEY);
-    setForm(initialForm);
-    setBoxFolderId("432708652363");
+    resetInspectionSession();
     setAuthSession(null);
   }
 
+  function resetInspectionSession() {git
+    sessionStorage.removeItem(INSPECTION_DRAFT_KEY);
+    sessionStorage.removeItem(BOX_FOLDER_KEY);
+    setForm(initialForm);
+    setActiveStep(0);
+    setPreviewUrl((currentUrl) => {
+      if (currentUrl) {
+        URL.revokeObjectURL(currentUrl);
+      }
+      return "";
+    });
+    setPdfFilename("");
+    setLoading(false);
+    setBoxSubmitting(false);
+    setBoxConnected(false);
+    setBoxConnecting(false);
+    setBoxFolderId("432708652363");
+    setMessage("");
+    setFieldErrors({});
+    setPhotos([]);
+    setCameraError("");
+  }
+
   function completeLogin(session) {
+    resetInspectionSession();
     sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
     setAuthSession(session);
   }
