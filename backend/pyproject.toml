@@ -36,3 +36,7 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = [
+    "db: needs aiosqlite (in-memory SQLite); skipped automatically if it is not installed",
+    "api: needs aiosqlite and httpx; skipped automatically if they are not installed",
+]
