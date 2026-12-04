@@ -487,6 +487,17 @@ export default function App() {
   }, [boxFolderId]);
 
   useEffect(() => {
+    if (!authSession?.username || authSession.mode === "guest") {
+      return;
+    }
+
+    setForm((current) => ({
+      ...current,
+      InspectorVerification: authSession.username,
+    }));
+  }, [authSession?.username, authSession?.mode]);
+
+  useEffect(() => {
     if (cameraActive && videoRef.current && cameraStreamRef.current) {
       videoRef.current.srcObject = cameraStreamRef.current;
       videoRef.current.play().catch(() => {});
@@ -591,7 +602,7 @@ export default function App() {
     setAuthSession(null);
   }
 
-  function resetInspectionSession() {git
+  function resetInspectionSession() {
     sessionStorage.removeItem(INSPECTION_DRAFT_KEY);
     sessionStorage.removeItem(BOX_FOLDER_KEY);
     setForm(initialForm);
@@ -710,12 +721,39 @@ export default function App() {
     const { name, value, type, checked } = event.target;
 
     if (type === "checkbox") {
+      if (name === "verification") {
+        setFieldErrors((current) => {
+          if (!current.verification) {
+            return current;
+          }
+
+          const next = { ...current };
+          delete next.verification;
+          return next;
+        });
+      }
+
       if (name === "present") {
         setForm((current) => ({ ...current, present: checked }));
         return;
       }
 
       const option = event.target.id || value;
+      if (name === "verification") {
+        setForm((current) => {
+          const selected = Array.isArray(current.verification)
+            ? current.verification
+            : [];
+          return {
+            ...current,
+            verification: checked
+              ? [option]
+              : selected.filter((item) => item !== option),
+          };
+        });
+        return;
+      }
+
       setForm((current) => {
         const selected = Array.isArray(current[name]) ? current[name] : [];
         const nextSelected = checked
@@ -818,19 +856,29 @@ export default function App() {
   //show the pdf will input information
   async function getPDFPreview(event) {
     event.preventDefault();
-    setLoading(true);
     setMessage("");
     setFieldErrors({});
 
+    const requestData = prepareRequestData();
+    if (requestData.verification.length === 0) {
+      setFieldErrors({
+        verification: "please select if the BMP is functioning or requires maintenance on the last section of the inspection form",
+      });
+      focusField("verification");
+      return;
+    }
+
+    setLoading(true);
+
     try {
-      const requestData = { ...prepareRequestData(), photos };
+      const requestDataWithPhotos = { ...requestData, photos };
 
       const response = await authenticatedFetch("/fill-pdf", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(requestData),
+        body: JSON.stringify(requestDataWithPhotos),
       });
 
       if (!response.ok) {
@@ -954,6 +1002,9 @@ export default function App() {
         ...current,
         verificationDetails: trimmedMaintenanceIssue,
       }));
+    } else if (!window.confirm("Are you sure you want to submit?")) {
+      setMessage("Box submission canceled.");
+      return;
     }
 
     setBoxSubmitting(true);
@@ -1110,7 +1161,6 @@ export default function App() {
             name="ServiceDate"
             value={form.ServiceDate}
             onChange={updateField}
-            required
           />
         </label>
 
@@ -1130,7 +1180,6 @@ export default function App() {
             name="InspectorCreds"
             value={form.InspectorCreds}
             onChange={updateField}
-            required
           />
         </label>
 
@@ -2605,7 +2654,7 @@ export default function App() {
             {Object.entries(fieldErrors).map(([fieldName, errorText]) => (
               <li key={fieldName}>
                 <button type="button" onClick={() => focusField(fieldName)}>
-                  {fieldName}: {errorText}
+                  {fieldName === "verification" ? errorText : `${fieldName}: ${errorText}`}
                 </button>
               </li>
             ))}

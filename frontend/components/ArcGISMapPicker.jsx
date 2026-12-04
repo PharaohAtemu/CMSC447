@@ -10,7 +10,8 @@ import {
   writeOfflineSites,
 } from "../offlineMapCache.js";
 
-const ARCGIS_WEB_MAP_ID = "cee0d0547e5f41aaa7b1f855fc8dfc84";
+const DEFAULT_ARCGIS_WEB_MAP_ID = "cee0d0547e5f41aaa7b1f855fc8dfc84";
+const ARCGIS_WEB_MAP_ID_KEY = "stormwater-arcgis-web-map-id";
 const ARCGIS_LAYER_URL =
   "https://services1.arcgis.com/diQbEFavWah0WAHd/arcgis/rest/services/BMP_Facilities_Master_List_2023_11_22___Working/FeatureServer";
 const OFFLINE_BATCH_SIZE = 250;
@@ -24,6 +25,15 @@ const SITE_IDENTIFIER_LABELS = {
   MDESFNumber: "MDE SF Number",
   UMBCPRFNumber: "UMBC PRF Number",
 };
+
+function isArcGISWebMapId(value) {
+  return /^[a-f0-9]{32}$/i.test(value);
+}
+
+function readArcGISWebMapId() {
+  const savedId = localStorage.getItem(ARCGIS_WEB_MAP_ID_KEY);
+  return isArcGISWebMapId(savedId) ? savedId : DEFAULT_ARCGIS_WEB_MAP_ID;
+}
 
 function findIdentifierField(fields, aliases) {
   return fields.find((field) => {
@@ -152,7 +162,10 @@ export default function ArcgisMapPicker({
   const activeLayerRef = useRef(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isUpdatingMap, setIsUpdatingMap] = useState(false);
   const [mapStatus, setMapStatus] = useState("Loading map...");
+  const [activeWebMapId, setActiveWebMapId] = useState(readArcGISWebMapId);
+  const [webMapIdInput, setWebMapIdInput] = useState(activeWebMapId);
 
   useEffect(() => {
     if (!mapElement.current) {
@@ -260,7 +273,7 @@ export default function ArcgisMapPicker({
 
       let map;
       if (navigator.onLine) {
-        map = new WebMap({ portalItem: { id: ARCGIS_WEB_MAP_ID } });
+        map = new WebMap({ portalItem: { id: activeWebMapId } });
       }
       if (!map) {
         map = new ArcGISMap({ basemap: "streets-vector" });
@@ -363,7 +376,56 @@ export default function ArcgisMapPicker({
       offlineLayerRef.current = null;
       activeLayerRef.current = null;
     };
-  }, [onLocationSelected]);
+  }, [activeWebMapId, onLocationSelected]);
+
+  async function applyWebMapId(mapId) {
+    const candidateId = mapId.trim();
+    if (!isArcGISWebMapId(candidateId)) {
+      setMapStatus("Enter a valid 32-character ArcGIS Web Map ID.");
+      return;
+    }
+    if (!navigator.onLine) {
+      setMapStatus("Connect to the internet to validate and change the map.");
+      return;
+    }
+    if (candidateId === activeWebMapId) {
+      setWebMapIdInput(candidateId);
+      setMapStatus("That ArcGIS Web Map is already active.");
+      return;
+    }
+
+    let candidateMap;
+    setIsUpdatingMap(true);
+    setMapStatus("Validating ArcGIS Web Map...");
+    try {
+      candidateMap = new WebMap({ portalItem: { id: candidateId } });
+      await candidateMap.load();
+      if (candidateMap.portalItem?.type !== "Web Map") {
+        throw new Error("The ArcGIS item is not a Web Map.");
+      }
+
+      localStorage.setItem(ARCGIS_WEB_MAP_ID_KEY, candidateId);
+      setWebMapIdInput(candidateId);
+      setActiveWebMapId(candidateId);
+      setMapStatus("ArcGIS Web Map updated for this browser.");
+    } catch (error) {
+      console.error("Could not change the ArcGIS Web Map:", error);
+      setMapStatus(`Map was not changed: ${error.message}`);
+    } finally {
+      candidateMap?.destroy();
+      setIsUpdatingMap(false);
+    }
+  }
+
+  function handleWebMapIdSubmit(event) {
+    event.preventDefault();
+    void applyWebMapId(webMapIdInput);
+  }
+
+  function resetWebMapId() {
+    setWebMapIdInput(DEFAULT_ARCGIS_WEB_MAP_ID);
+    void applyWebMapId(DEFAULT_ARCGIS_WEB_MAP_ID);
+  }
 
   async function saveSitesForOfflineUse() {
     const layer = onlineLayerRef.current;
@@ -406,11 +468,42 @@ export default function ArcgisMapPicker({
   return (
     <div className="arcgis-picker">
       <div className="map-toolbar">
+        <form className="map-id-form" onSubmit={handleWebMapIdSubmit}>
+          <label className="map-id-field" htmlFor="arcgis-web-map-id">
+            <span>ArcGIS Web Map ID (this browser only)</span>
+            <input
+              id="arcgis-web-map-id"
+              type="text"
+              value={webMapIdInput}
+              onChange={(event) => setWebMapIdInput(event.target.value)}
+              maxLength={32}
+              pattern="[A-Fa-f0-9]{32}"
+              title="Enter a 32-character ArcGIS Web Map ID."
+              required
+              disabled={!isOnline || isUpdatingMap || isDownloading}
+            />
+          </label>
+          <button
+            type="submit"
+            className="offline-download-button"
+            disabled={!isOnline || isUpdatingMap || isDownloading}
+          >
+            {isUpdatingMap ? "Checking map..." : "Update map"}
+          </button>
+          <button
+            type="button"
+            className="offline-download-button"
+            onClick={resetWebMapId}
+            disabled={!isOnline || isUpdatingMap || isDownloading}
+          >
+            Use default map
+          </button>
+        </form>
         <button
           type="button"
           className="offline-download-button"
           onClick={saveSitesForOfflineUse}
-          disabled={!isOnline || isDownloading}
+          disabled={!isOnline || isDownloading || isUpdatingMap}
         >
           {isDownloading ? "Saving sites..." : "Save sites for offline use"}
         </button>

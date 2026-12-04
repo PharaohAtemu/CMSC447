@@ -80,11 +80,11 @@ class FormData(BaseModel):
     UMBCPRFNumber: str = ""
     InspectionType: str = Field(..., min_length=1)
     BMPType: str = Field(..., min_length=1)
-    ServiceDate: str = Field(..., min_length=1)
+    ServiceDate: str = ""
     siteAddress: str = "1000 Hilltop Cir Baltimore, MD 21250 United States"
     drainageArea: str = ""
     InspectorVerification: str = Field(..., min_length=1)
-    InspectorCreds: str = Field(..., min_length=1)
+    InspectorCreds: str = ""
     PhotoNum: int = Field(default=0, ge=0)
     photos: list[str] = Field(default_factory=list, max_length=20)
     boxFolderId: str = ""
@@ -108,7 +108,7 @@ class FormData(BaseModel):
     preTreatmentCheck: list[str] = Field(default_factory=list)
     treatmentCheck: list[str] = Field(default_factory=list)
     preTreatmentComments: str = ""
-    preTreatmentVerification: str = ""
+    preTreatmentVerification: str | list[str] = ""
 
     surfaceArea: list[str] = Field(default_factory=list)
     surfaceAreaOther: str = ""
@@ -326,7 +326,7 @@ def fill_pavement_fields(document: pymupdf.Document, data: FormData) -> None:
         draw_checkbox(page2, 184, 380)
     elif "requiresMaintenance" in data.verification:
         draw_checkbox(page2, 184, 410)
-        page2.insert_text((184, 440), str(data.verificationDetails), fontsize=12)
+        page2.insert_text((184, 490), str(data.verificationDetails), fontsize=12)
 
 #fills out the vegetated form fields
 def fill_vegetated_pdf(data: FormData) -> bytes:
@@ -368,7 +368,7 @@ def fill_vegetated_pdf(data: FormData) -> bytes:
         #third page text
         page3.insert_text((340, 66), str(data.outletsComments), fontsize=12)
         page3.insert_text((180, 158), str(data.other), fontsize=12)
-        page3.insert_text((180, 194), str(data.issues), fontsize=12)
+        page3.insert_text((180, 200), str(data.issues), fontsize=12)
 
         #All of the checkboxes are here
         #first page checkboxes
@@ -679,6 +679,8 @@ async def submit_to_box(
                 data.BMPNumber or "",
                 data.dateOfInspection,
                 data.verificationDetails.strip(),
+                pdf_bytes,
+                filename,
             )
             result["emailSent"] = True
         except MaintenanceEmailError:

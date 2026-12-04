@@ -14,6 +14,8 @@ def send_maintenance_email(
     bmp_number: str,
     inspection_date: str,
     maintenance_issue: str,
+    pdf_bytes: bytes,
+    pdf_filename: str,
 ) -> None:
     required_settings = {
         "SMTP_HOST": settings.SMTP_HOST,
@@ -40,6 +42,12 @@ def send_maintenance_email(
         f"BMP number: {bmp_number or 'Unknown'}\n"
         f"Inspection date: {inspection_date}\n"
         f"Maintenance issue: {maintenance_issue}\n"
+    )
+    message.add_attachment(
+        pdf_bytes,
+        maintype="application",
+        subtype="pdf",
+        filename=pdf_filename,
     )
 
     try:
